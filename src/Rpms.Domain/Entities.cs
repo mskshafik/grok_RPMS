@@ -69,6 +69,8 @@ public class NetworkElement
     public int LaneCount { get; set; }
     public double Lat { get; set; }
     public double Lng { get; set; }
+    /// <summary>GeoJSON Feature (LineString or Polygon) in WGS84. Empty until seed or startup backfill.</summary>
+    public string GeoJson { get; set; } = "";
     public decimal? Udi { get; set; }
     public decimal? Pci { get; set; }
     public decimal? Pcr { get; set; }

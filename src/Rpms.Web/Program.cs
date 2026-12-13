@@ -105,7 +105,11 @@ using (var scope = app.Services.CreateScope())
     // EF Core 8 creates the schema when the database is missing or empty, including
     // an Azure SQL database that was provisioned without tables.
     db.Database.EnsureCreated();
+    // Existing SQLite files and Azure SQL already have rows. EnsureCreated will not
+    // add GeoJson to them; add the column and fill blank geometries before serving.
+    GeometrySchema.EnsureColumn(db);
     if (!db.Users.Any()) DemoSeed.Run(db);
+    GeometrySchema.Backfill(db);
 }
 
 if (!app.Environment.IsDevelopment())

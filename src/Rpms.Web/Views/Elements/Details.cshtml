@@ -38,7 +38,7 @@
         <div class="progress"><span style="width:@Math.Clamp(score,0,100)%"></span></div>
         <p class="note">الموقع @element.Lat.ToString("0.000") , @element.Lng.ToString("0.000")</p>
         <div id="mini-map" class="map" style="height:280px"></div>
-        <script id="map-data" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new[] { new { id = element.Id, code = element.Code, name = element.Name, kind = Labels.Kind(element.Kind), kindKey = element.Kind.ToString(), band = Labels.Band(element.Band), bandKey = element.Band.ToString(), cls = element.Class.ToString(), lat = element.Lat, lng = element.Lng, muni = element.Municipality?.Name, udi = element.Udi } }, new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Default }))</script>
+        <script id="map-data" type="application/json">@Html.Raw(MapShapes.One(element))</script>
     </section>
 </div>
 <section class="card" style="margin-top:14px">

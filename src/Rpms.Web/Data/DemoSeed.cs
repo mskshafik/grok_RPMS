@@ -141,6 +141,7 @@ public static class DemoSeed
                 Lng = muni.CenterLng + (index % 4) * 0.009,
                 Notes = p[0].StartsWith("DEMO") ? "بيانات تجريبية للعرض والاختبار." : ""
             };
+            element.GeoJson = RoadGeometry.For(element);
             ElementCondition.SetGis(element, udi);
             db.Elements.Add(element);
             elements.Add(element);
