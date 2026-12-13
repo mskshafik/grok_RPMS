@@ -1,0 +1,104 @@
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Rpms.Infrastructure.Data;
+using Xunit;
+
+namespace Rpms.Tests;
+
+public class SqlServerSchemaTests
+{
+    [Fact]
+    public void Create_script_has_a_single_cascade_path_between_any_tables()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer("Server=localhost;Database=RpmsSchemaCheck;Trusted_Connection=True;TrustServerCertificate=True")
+            .Options;
+        using var db = new AppDbContext(options);
+        var script = db.Database.GenerateCreateScript();
+        Assert.Contains("CREATE TABLE", script, StringComparison.OrdinalIgnoreCase);
+
+        var graph = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var tables = new Regex(@"CREATE TABLE \[([^\]]+)\] \((.*?)\)\s*;", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        var fk = new Regex(
+            @"FOREIGN KEY \([^)]+\) REFERENCES \[([^\]]+)\] \(\[[^\]]+\]\)(?: ON DELETE (CASCADE|SET NULL|NO ACTION))?",
+            RegexOptions.IgnoreCase);
+        var tableMatches = tables.Matches(script);
+        Assert.NotEmpty(tableMatches);
+        var fkCount = 0;
+        foreach (Match table in tableMatches)
+        {
+            var dependent = table.Groups[1].Value;
+            foreach (Match match in fk.Matches(table.Groups[2].Value))
+            {
+                fkCount++;
+                if (!string.Equals(match.Groups[2].Value, "CASCADE", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var principal = match.Groups[1].Value;
+                if (!graph.TryGetValue(principal, out var children))
+                    graph[principal] = children = new List<string>();
+                children.Add(dependent);
+            }
+        }
+
+        Assert.True(fkCount > 0, "SQL Server script did not contain foreign keys.");
+
+        var problems = new List<string>();
+        foreach (var start in graph.Keys)
+        {
+            var counts = PathCounts(start, graph);
+            foreach (var pair in counts.Where(p => p.Value > 1))
+                problems.Add($"{start} -> {pair.Key} ({pair.Value} cascade paths)");
+        }
+
+        Assert.True(problems.Count == 0, "SQL Server rejects multiple cascade paths: " + string.Join("; ", problems));
+    }
+
+    [Fact]
+    public void Indexed_strings_fit_sql_server_index_keys()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer("Server=localhost;Database=RpmsSchemaCheck;Trusted_Connection=True;TrustServerCertificate=True")
+            .Options;
+        using var db = new AppDbContext(options);
+        foreach (var entity in db.Model.GetEntityTypes())
+        {
+            var keyed = entity.GetIndexes().SelectMany(index => index.Properties)
+                .Concat(entity.GetKeys().SelectMany(key => key.Properties))
+                .Where(property => property.ClrType == typeof(string))
+                .Distinct();
+            foreach (var property in keyed)
+            {
+                var columnType = property.GetColumnType();
+                Assert.True(
+                    columnType is not null
+                    && columnType.Contains("nvarchar(", StringComparison.OrdinalIgnoreCase)
+                    && !columnType.Contains("max", StringComparison.OrdinalIgnoreCase),
+                    $"{entity.Name}.{property.Name} column type '{columnType ?? "unbounded"}' cannot be a SQL Server index or key.");
+            }
+        }
+    }
+
+    private static Dictionary<string, int> PathCounts(string start, Dictionary<string, List<string>> graph)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var stack = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { start };
+        var steps = 0;
+        void Walk(string node)
+        {
+            if (!graph.TryGetValue(node, out var children)) return;
+            foreach (var child in children)
+            {
+                if (++steps > 10000)
+                    throw new InvalidOperationException("Cascade graph is too large or cyclic near " + start);
+                if (!stack.Add(child))
+                    throw new InvalidOperationException($"Cascade cycle: {node} -> {child}");
+                counts[child] = counts.GetValueOrDefault(child) + 1;
+                Walk(child);
+                stack.Remove(child);
+            }
+        }
+
+        Walk(start);
+        return counts;
+    }
+}

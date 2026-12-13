@@ -157,7 +157,20 @@ tr:hover td { background: rgba(91, 70, 232, .04); }
 .auth-card h1 { margin: 8px 0; }
 .accounts { width: 100%; font-size: 13px; }
 .accounts td { padding: 6px 4px; }
-.map { height: 640px; border-radius: 16px; background: #dbe4f3; }
+.map { height: 640px; border-radius: 16px; background: #dbe4f3; position: relative; z-index: 0; }
+.leaflet-container { font-family: inherit; font-size: 12px; }
+.leaflet-control-attribution {
+  font-size: 10px;
+  line-height: 1.25;
+  max-width: min(72%, 460px);
+  max-height: 2.8em;
+  overflow: auto;
+  white-space: normal;
+}
+.leaflet-control-layers { direction: rtl; text-align: right; border-radius: 12px; }
+html[data-theme="dark"] .map { background: #1a1e2c; }
+html[data-theme="dark"] .leaflet-control-layers { background: #1a1e2c; color: #e8ecf6; }
+html[data-theme="dark"] .leaflet-control-layers-separator { border-top-color: #2c3348; }
 .layers { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .chat { display: flex; flex-direction: column; gap: 10px; }
 .bubble { max-width: 80%; padding: 12px 14px; border-radius: 16px; }

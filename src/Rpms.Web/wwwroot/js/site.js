@@ -6,6 +6,7 @@
     const next = root.dataset.theme === "dark" ? "light" : "dark";
     root.dataset.theme = next;
     localStorage.setItem("rpms-theme", next);
+    window.dispatchEvent(new Event("rpms-theme"));
   });
   document.getElementById("menu-btn")?.addEventListener("click", () => {
     document.getElementById("side")?.classList.toggle("open");
@@ -55,11 +56,47 @@
   mapEl.dataset.ready = "1";
   {
     const points = JSON.parse(dataEl.textContent || "[]");
-    const map = L.map(mapEl, { zoomControl: true });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18,
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(map);
+    const map = L.map(mapEl, { zoomControl: true, maxZoom: 19 });
+    // OSM volunteer servers return the blocked tile when Referer is missing, and
+    // CARTO's public raster CDN now requires an API key. Esri's hosted basemaps do not.
+    const referrerPolicy = "strict-origin-when-cross-origin";
+    const esriTile = (path, attribution) => L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/" + path + "/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19, attribution, referrerPolicy }
+    );
+    const roads = esriTile(
+      "World_Street_Map",
+      "Tiles &copy; Esri &mdash; Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, &copy; OpenStreetMap contributors, and the GIS User Community"
+    );
+    const satellite = esriTile(
+      "World_Imagery",
+      "Tiles &copy; Esri &mdash; Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
+    );
+    const darkAttr = "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community";
+    const dark = L.layerGroup([
+      esriTile("Canvas/World_Dark_Gray_Base", darkAttr),
+      esriTile("Canvas/World_Dark_Gray_Reference", darkAttr)
+    ]);
+    const baseLayers = {
+      "خريطة الطرق": roads,
+      "قمر صناعي": satellite,
+      "خريطة داكنة": dark
+    };
+    const preferredBase = () => (document.documentElement.dataset.theme === "dark" ? dark : roads);
+    let followTheme = true;
+    let applyingTheme = false;
+    const showBase = (layer) => {
+      applyingTheme = true;
+      [roads, satellite, dark].forEach(candidate => {
+        if (candidate !== layer && map.hasLayer(candidate)) map.removeLayer(candidate);
+      });
+      if (!map.hasLayer(layer)) layer.addTo(map);
+      applyingTheme = false;
+    };
+    showBase(preferredBase());
+    window.addEventListener("rpms-theme", () => {
+      if (followTheme) showBase(preferredBase());
+    });
     const layers = {
       Section: L.layerGroup(),
       Intersection: L.layerGroup(),
@@ -80,9 +117,14 @@
     const titles = { Section: "مقاطع", Intersection: "تقاطعات", Region: "مناطق", LocalStreet: "شوارع فرعية" };
     const overlay = {};
     Object.keys(layers).forEach(key => { layers[key].addTo(map); overlay[titles[key]] = layers[key]; });
-    L.control.layers(null, overlay, { collapsed: false }).addTo(map);
+    const compact = mapEl.clientHeight > 0 && mapEl.clientHeight < 420;
+    L.control.layers(baseLayers, overlay, { collapsed: compact }).addTo(map);
     if (bounds.length) map.fitBounds(bounds, { padding: [30, 30] });
     else map.setView([24.7, 46.7], 11);
+    // The first view fires the active base layer's add event. Only later changes are a user choice.
+    map.on("baselayerchange", () => {
+      if (!applyingTheme) followTheme = false;
+    });
     setTimeout(() => map.invalidateSize(), 200);
   }
   };
