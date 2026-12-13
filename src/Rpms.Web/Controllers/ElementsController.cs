@@ -111,6 +111,7 @@ public class ElementsController : Controller
         element.Lat = lat == 0 ? muni.CenterLat : lat;
         element.Lng = lng == 0 ? muni.CenterLng : lng;
         element.Notes = notes?.Trim() ?? "";
+        element.GeoJson = RoadGeometry.For(element);
         _log.Add(User, action, "عنصر", code, name);
         await _db.SaveChangesAsync();
         TempData["Ok"] = "حُفظ العنصر " + code;
@@ -183,6 +184,7 @@ public class ElementsController : Controller
             if (element.AreaM2 <= 0 && element.LengthKm > 0 && element.WidthM > 0)
                 element.AreaM2 = Math.Round(element.LengthKm * element.WidthM * 1000m, 0);
             element.Surface = SurfaceKind.Asphalt;
+            element.GeoJson = RoadGeometry.For(element);
         }
         _log.Add(User, "استيراد", "جرد", file.FileName, $"جديد {created} / محدّث {updated} / متجاوز {skipped}");
         await _db.SaveChangesAsync();

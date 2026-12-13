@@ -40,6 +40,7 @@ public class SqlServerSchemaTests
             }
         }
 
+        Assert.Contains("[GeoJson] nvarchar(max)", script, StringComparison.OrdinalIgnoreCase);
         Assert.True(fkCount > 0, "SQL Server script did not contain foreign keys.");
 
         var problems = new List<string>();

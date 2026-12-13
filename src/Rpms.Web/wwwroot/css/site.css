@@ -157,8 +157,13 @@ tr:hover td { background: rgba(91, 70, 232, .04); }
 .auth-card h1 { margin: 8px 0; }
 .accounts { width: 100%; font-size: 13px; }
 .accounts td { padding: 6px 4px; }
-.map { height: 640px; border-radius: 16px; background: #dbe4f3; position: relative; z-index: 0; }
+.map { height: 640px; border-radius: 16px; background: #dbe4f3; position: relative; z-index: 0; overflow: hidden; }
 .leaflet-container { font-family: inherit; font-size: 12px; }
+.leaflet-popup-content { direction: rtl; text-align: right; line-height: 1.55; }
+.leaflet-popup-content a { color: #5b46e8; font-weight: 700; }
+.leaflet-tooltip { direction: rtl; font-family: inherit; }
+html[data-theme="dark"] .leaflet-popup-content-wrapper,
+html[data-theme="dark"] .leaflet-popup-tip { background: #1a1e2c; color: #e8ecf6; }
 .leaflet-control-attribution {
   font-size: 10px;
   line-height: 1.25;
