@@ -61,6 +61,32 @@ public class AppDbContext : DbContext
         b.Entity<NetworkElement>().HasIndex(x => x.Code).IsUnique();
         b.Entity<NetworkElement>().HasIndex(x => x.MunicipalityId);
         b.Entity<NetworkElement>().HasIndex(x => x.Kind);
+        // Hot filters: municipality lists, sector dashboards, condition bands, and map bounds.
+        // Names match PerformanceSchema so startup can add them to a database EnsureCreated will not alter.
+        // GeoJson stays off every key and every INCLUDE list.
+        b.Entity<NetworkElement>().HasIndex(x => new { x.MunicipalityId, x.Kind, x.Status })
+            .HasDatabaseName("IX_Elements_MunicipalityId_Kind_Status");
+        b.Entity<NetworkElement>().HasIndex(x => new { x.SectorId, x.Status })
+            .HasDatabaseName("IX_Elements_SectorId_Status");
+        b.Entity<NetworkElement>().HasIndex(x => new { x.Status, x.Band, x.Udi })
+            .HasDatabaseName("IX_Elements_Status_Band_Udi");
+        b.Entity<NetworkElement>().HasIndex(x => new { x.MunicipalityId, x.Lat, x.Lng })
+            .HasDatabaseName("IX_Elements_MunicipalityId_Lat_Lng")
+            .IncludeProperties(x => new { x.Code, x.Name, x.Kind, x.Class, x.Band, x.Udi, x.AreaM2, x.Status });
+        b.Entity<WorkOrder>().HasIndex(x => new { x.ElementId, x.Status, x.CompletedAt })
+            .HasDatabaseName("IX_WorkOrders_ElementId_Status_CompletedAt");
+        b.Entity<WorkOrder>().HasIndex(x => new { x.Status, x.DueAt })
+            .HasDatabaseName("IX_WorkOrders_Status_DueAt");
+        b.Entity<Complaint>().HasIndex(x => new { x.ElementId, x.Status })
+            .HasDatabaseName("IX_Complaints_ElementId_Status");
+        b.Entity<Complaint>().HasIndex(x => new { x.Status, x.CreatedAt })
+            .HasDatabaseName("IX_Complaints_Status_CreatedAt");
+        b.Entity<PlanItem>().HasIndex(x => new { x.PlanId, x.Status, x.ElementId })
+            .HasDatabaseName("IX_PlanItems_PlanId_Status_ElementId");
+        b.Entity<PlanItem>().HasIndex(x => new { x.ElementId, x.Status })
+            .HasDatabaseName("IX_PlanItems_ElementId_Status");
+        b.Entity<Inspection>().HasIndex(x => new { x.ElementId, x.InspectedAt })
+            .HasDatabaseName("IX_Inspections_ElementId_InspectedAt");
         // Sector is also reached through Municipality. Cascading both is two delete
         // paths, which SQL Server rejects when creating the schema.
         b.Entity<NetworkElement>()
