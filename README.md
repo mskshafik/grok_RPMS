@@ -19,9 +19,13 @@ Open `http://localhost:5080`.
 
 ثم افتح `http://localhost:5080`.
 
-SQLite is the default. The file `src/Rpms.Web/rpms.db` is created and seeded on first run. Delete that file and start again to restore the demo data.
+SQLite is the default. On startup the app creates the database, keeps the five login accounts, and imports the Droob operational catalog (network elements, municipalities, districts, contracts, the maintenance plan, and WGS84 geometries). The import is idempotent: restarting does not duplicate rows and does not reset passwords. `NetworkElement.Code` is the GIS join key. `NetworkElement.GeoJson` stores a GeoJSON Feature in EPSG:4326 (`[longitude, latitude]`). The source file geodatabase was UTM zone 38N (`EPSG:32638`).
 
-قاعدة البيانات الافتراضية SQLite في `src/Rpms.Web/rpms.db`. تُنشأ وتُبذَر تلقائياً عند أول تشغيل. لحذف البيانات والعودة للبذرة احذف الملف ثم أعد التشغيل.
+قاعدة البيانات الافتراضية SQLite في `src/Rpms.Web/rpms.db`. عند التشغيل تُحفظ حسابات الدخول ويُستورد كتالوج دروب التشغيلي مع الحدود الجغرافية بنظام WGS84. إعادة التشغيل لا تكرر الصفوف ولا تغيّر كلمات المرور. مفتاح الربط الجغرافي هو `NetworkElement.Code`.
+
+Delete `src/Rpms.Web/rpms.db` and start again to reload the catalog into a fresh local file.
+
+لحذف الملف المحلي وإعادة الاستيراد احذف `src/Rpms.Web/rpms.db` ثم أعد التشغيل.
 
 ### SQL Server
 

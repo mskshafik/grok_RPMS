@@ -1,0 +1,5 @@
+﻿AssetId,ElementId,AssetType,Quantity,Condition,LastInspected
+1,demo_s_1,LIGHTING,24.0,GOOD,2026-09-13T00:00:00.0000000
+2,demo_s_1,SIGNS,8.0,FAIR,2026-06-13T00:00:00.0000000
+3,demo_s_2,DRAINAGE,6.0,POOR,2026-10-13T00:00:00.0000000
+4,demo_s_2,MARKINGS,800.0,,

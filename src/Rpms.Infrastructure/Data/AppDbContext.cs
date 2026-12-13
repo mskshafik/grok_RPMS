@@ -47,6 +47,16 @@ public class AppDbContext : DbContext
             }
         }
 
+        // Indexed strings must be bounded. SQL Server refuses an index on nvarchar(max).
+        b.Entity<AppUser>().Property(x => x.UserName).HasMaxLength(64);
+        b.Entity<NetworkElement>().Property(x => x.Code).HasMaxLength(64);
+        b.Entity<SettingEntry>().Property(x => x.Key).HasMaxLength(128);
+        b.Entity<Complaint>().Property(x => x.Number).HasMaxLength(40);
+        b.Entity<WorkOrder>().Property(x => x.Number).HasMaxLength(40);
+        b.Entity<Contract>().Property(x => x.Number).HasMaxLength(64);
+        // Lengths in the operational export use four decimal places (kilometres).
+        b.Entity<NetworkElement>().Property(x => x.LengthKm).HasPrecision(18, 4);
+
         b.Entity<AppUser>().HasIndex(x => x.UserName).IsUnique();
         b.Entity<NetworkElement>().HasIndex(x => x.Code).IsUnique();
         b.Entity<NetworkElement>().HasIndex(x => x.MunicipalityId);

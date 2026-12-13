@@ -139,6 +139,8 @@
   }
 
   function parseGeometry(point) {
+    // An empty string means the server has no surveyed geometry. Do not invent a corridor.
+    if (point && point.geojson === "") return null;
     const raw = point && point.geojson;
     if (raw) {
       try {
@@ -445,7 +447,10 @@
         }
       }
       const lat = Number(point.lat), lng = Number(point.lng);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) < 1 || Math.abs(lng) < 1) return;
+      // The operational catalog is tens of thousands of rows. Markers are for a single
+      // element or the small demo set; the overview map draws surveyed shapes only.
+      if (points.length >= 400) return;
       const marker = L.circleMarker([lat, lng], { radius: 8, color, fillColor: color, fillOpacity: 0.9, weight: 1, pane: "junctions" });
       marker.bindPopup(popupHtml(point));
       group.addLayer(marker);

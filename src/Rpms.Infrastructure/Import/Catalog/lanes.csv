@@ -1,0 +1,5 @@
+﻿ElementId,LaneNo,Direction,LaneType,WidthM
+demo_s_1,1,FORWARD,TRAVEL,3.50
+demo_s_1,2,FORWARD,TRAVEL,3.50
+demo_s_1,3,BACKWARD,TRAVEL,3.50
+demo_s_1,4,BACKWARD,TRAVEL,3.50

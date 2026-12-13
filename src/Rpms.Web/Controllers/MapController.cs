@@ -17,7 +17,7 @@ public class MapController : Controller
         var elements = await _db.Elements.AsNoTracking()
             .Include(e => e.Municipality)
             .Include(e => e.Sector)
-            .Where(e => m == null || e.MunicipalityId == m)
+            .Where(e => e.GeoJson != "" && (m == null || e.MunicipalityId == m))
             .ToListAsync();
         var municipalities = await _db.Municipalities.AsNoTracking()
             .Include(x => x.Sector)

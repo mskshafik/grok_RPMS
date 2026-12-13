@@ -1,0 +1,6 @@
+﻿InspectionId,ElementId,LaneNo,PciScore,ConditionRating,DistressTypes,InspectedAt,SurveyId
+1,road_0001,,82,GOOD,rutting,2026-09-01T09:00:00.0000000,
+2,road_0002,,58,FAIR,"cracking,pothole",2026-09-05T09:00:00.0000000,
+3,road_0003,,38,POOR,"pothole,raveling,drainage",2026-09-10T09:00:00.0000000,
+6,demo_s_1,,65,FAIR,,2026-11-09T08:46:59.0000000,
+7,demo_s_2,,82,GOOD,,2026-11-10T08:46:59.0000000,

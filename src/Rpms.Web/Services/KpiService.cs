@@ -12,14 +12,21 @@ public class KpiService
 
     public async Task<DashboardVm> Build(int? municipalityId, int? sectorId, ElementKind? kind, OpStatus? status)
     {
+        // Keep the element filter as a subquery. A materialized IN list of the full
+        // network exceeds SQL Server's 2100-parameter limit.
+        IQueryable<NetworkElement> scope = _db.Elements.AsNoTracking();
+        if (municipalityId is int muni) scope = scope.Where(e => e.MunicipalityId == muni);
+        if (sectorId is int sector) scope = scope.Where(e => e.SectorId == sector);
+        if (kind is ElementKind elementKind) scope = scope.Where(e => e.Kind == elementKind);
+        if (status is OpStatus op) scope = scope.Where(e => e.Status == op);
         var elements = await ElementFilters.Load(_db, new ElementQuery { M = municipalityId, S = sectorId, K = kind, O = status });
-        var ids = elements.Select(e => e.Id).ToList();
+        var ids = elements.Select(e => e.Id).ToHashSet();
         var today = Clock.Today;
         int staleMonths = await _config.Int("survey.staleMonths", 24);
-        var complaints = await _db.Complaints.AsNoTracking().Where(c => ids.Contains(c.ElementId)).ToListAsync();
-        var orders = await _db.WorkOrders.AsNoTracking().Include(o => o.Costs).Where(o => ids.Contains(o.ElementId)).ToListAsync();
-        var schedules = await _db.Schedules.AsNoTracking().Include(s => s.Element).Where(s => s.IsActive && ids.Contains(s.ElementId)).ToListAsync();
-        var assets = await _db.Assets.AsNoTracking().Include(a => a.Element).Where(a => ids.Contains(a.ElementId)).ToListAsync();
+        var complaints = await _db.Complaints.AsNoTracking().Where(c => scope.Select(e => e.Id).Contains(c.ElementId)).ToListAsync();
+        var orders = await _db.WorkOrders.AsNoTracking().Include(o => o.Costs).Where(o => scope.Select(e => e.Id).Contains(o.ElementId)).ToListAsync();
+        var schedules = await _db.Schedules.AsNoTracking().Include(s => s.Element).Where(s => s.IsActive && scope.Select(e => e.Id).Contains(s.ElementId)).ToListAsync();
+        var assets = await _db.Assets.AsNoTracking().Include(a => a.Element).Where(a => scope.Select(e => e.Id).Contains(a.ElementId)).ToListAsync();
         var contracts = await _db.Contracts.AsNoTracking().Include(c => c.Assignments).ToListAsync();
         if (municipalityId is not null || sectorId is not null || kind is not null || status is not null)
         {
@@ -48,7 +55,7 @@ public class KpiService
         int overdueOrders = orders.Count(OverdueOrder);
         int preventiveDue = schedules.Count(s => s.NextDue.Date <= today);
         int preventiveSoon = schedules.Count(s => s.NextDue.Date > today && s.NextDue.Date <= today.AddDays(30));
-        int inspections7 = await _db.Inspections.CountAsync(i => ids.Contains(i.ElementId) && i.InspectedAt >= today.AddDays(-7));
+        int inspections7 = await _db.Inspections.CountAsync(i => scope.Select(e => e.Id).Contains(i.ElementId) && i.InspectedAt >= today.AddDays(-7));
         int fresh = elements.Count(e => e.LastSurveyAt is not null && e.LastSurveyAt.Value.Date >= today.AddMonths(-staleMonths));
         decimal freshPct = elements.Count == 0 ? 0 : Math.Round(fresh * 100m / elements.Count, 1);
 
@@ -166,7 +173,7 @@ public class KpiService
         return Math.Round(list.Sum(e => e.Udi!.Value * e.AreaM2) / list.Sum(e => e.AreaM2), 1);
     }
 
-    private static PlanSnap BuildPlan(AnnualPlan? plan, List<int> ids)
+    private static PlanSnap BuildPlan(AnnualPlan? plan, HashSet<int> ids)
     {
         var snap = new PlanSnap { Year = Clock.Today.Year };
         if (plan is null) return snap;

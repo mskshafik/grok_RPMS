@@ -4,6 +4,7 @@ namespace Rpms.Web.Data;
 
 public static class DemoSeed
 {
+    // Startup loads login accounts and the Droob catalog. This method is the original demo network.
     public static void Run(AppDbContext db)
     {
         var today = Clock.Today;

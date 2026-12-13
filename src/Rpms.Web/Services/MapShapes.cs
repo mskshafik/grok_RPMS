@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Rpms.Infrastructure.Import;
 
 namespace Rpms.Web.Services;
 
@@ -26,7 +27,7 @@ public static class MapShapes
         lengthKm = element.LengthKm,
         widthM = element.WidthM,
         areaM2 = element.AreaM2,
-        geojson = string.IsNullOrWhiteSpace(element.GeoJson) ? RoadGeometry.For(element) : element.GeoJson,
+        geojson = element.GeoJson ?? "",
         muni = element.Municipality?.Name,
         sector = element.Sector?.Name,
         pci = element.Pci,
@@ -46,7 +47,8 @@ public static class MapShapes
                 id = muni.Id,
                 name = muni.Name,
                 sector = muni.Sector?.Name,
-                geojson = AdminBoundaries.Municipality(muni.CenterLat, muni.CenterLng, muni.Name)
+                geojson = DroobBoundaries.MunicipalityFeature(muni.Name)
+                    ?? AdminBoundaries.Municipality(muni.CenterLat, muni.CenterLng, muni.Name)
             }).ToList(),
             sectors = municipalities
                 .GroupBy(muni => muni.SectorId)
@@ -54,9 +56,10 @@ public static class MapShapes
                 {
                     id = group.Key,
                     name = group.First().Sector?.Name ?? "",
-                    geojson = AdminBoundaries.Sector(
-                        group.Select(muni => (muni.CenterLat, muni.CenterLng)).ToList(),
-                        group.First().Sector?.Name ?? "")
+                    geojson = DroobBoundaries.SectorFeature(group.First().Sector?.Name ?? "")
+                        ?? AdminBoundaries.Sector(
+                            group.Select(muni => (muni.CenterLat, muni.CenterLng)).ToList(),
+                            group.First().Sector?.Name ?? "")
                 }).ToList()
         };
         return JsonSerializer.Serialize(payload, Json);
