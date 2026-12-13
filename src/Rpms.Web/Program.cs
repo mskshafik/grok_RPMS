@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
+using Rpms.Infrastructure.Import;
 using Rpms.Web.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,6 +24,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         {
             // Azure SQL drops idle connections; retry transient faults without changing query results.
             sqlOptions.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
+            sqlOptions.CommandTimeout(120);
+            // Wide element rows stay under SQL Server's 2100-parameter batch limit.
+            sqlOptions.MaxBatchSize(40);
         });
     }
     else
@@ -105,7 +109,21 @@ using (var scope = app.Services.CreateScope())
     // EF Core 8 creates the schema when the database is missing or empty, including
     // an Azure SQL database that was provisioned without tables.
     db.Database.EnsureCreated();
-    if (!db.Users.Any()) DemoSeed.Run(db);
+    // Existing SQLite files and Azure SQL already have rows. EnsureCreated will not
+    // add GeoJson to them; add the column before the catalog write.
+    GeometrySchema.EnsureColumn(db);
+    ReferenceSeed.Ensure(db);
+    var imported = DroobImporter.Apply(db);
+    // Synthetic shapes are only for a database that never received the operational catalog.
+    // Filling every unmatched street would overwrite the meaning of a blank GeoJson.
+    if (!DroobImporter.IsCurrent(db))
+        GeometrySchema.Backfill(db);
+    if (imported.Imported)
+    {
+        app.Logger.LogInformation(
+            "Droob catalog: {Elements} elements ({Regions} region boundaries, {Streets} street centerlines), {Municipalities} municipalities, {Districts} districts, {Sectors} sectors, {Contracts} contracts, {PlanItems} plan items. GIS key: NetworkElement.{GisKey}. Source CRS {Source} -> {Target}.",
+            imported.Elements, imported.RegionBoundaries, imported.StreetCenterlines, imported.Municipalities, imported.Districts, imported.Sectors, imported.Contracts, imported.PlanItems, DroobImporter.GisKey, DroobBoundaries.SourceCrs, DroobBoundaries.TargetCrs);
+    }
 }
 
 if (!app.Environment.IsDevelopment())

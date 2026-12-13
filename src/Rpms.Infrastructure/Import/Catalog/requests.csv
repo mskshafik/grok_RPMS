@@ -1,0 +1,5 @@
+﻿RequestId,Title,Category,Priority,ElementId,Status,CreatedAt
+1,حفرة كبيرة بالمسار الأيمن,POTHOLE,HIGH,road_0002,NEW,2026-09-12T10:00:00.0000000
+2,إنارة معطلة عند المخرج الرابع,LIGHTING,MEDIUM,road_0003,UNDER_REVIEW,2026-09-14T10:00:00.0000000
+4,[تجريبي] حفر في المسار الأيمن,POTHOLE,HIGH,demo_s_1,IN_PROGRESS,2026-11-12T08:47:00.0000000
+5,[تجريبي] تجمع مياه عند المصرف,DRAINAGE,CRITICAL,demo_s_2,NEW,2026-11-12T07:50:38.0000000

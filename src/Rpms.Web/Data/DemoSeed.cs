@@ -4,6 +4,7 @@ namespace Rpms.Web.Data;
 
 public static class DemoSeed
 {
+    // Startup loads login accounts and the Droob catalog. This method is the original demo network.
     public static void Run(AppDbContext db)
     {
         var today = Clock.Today;
@@ -141,6 +142,7 @@ public static class DemoSeed
                 Lng = muni.CenterLng + (index % 4) * 0.009,
                 Notes = p[0].StartsWith("DEMO") ? "بيانات تجريبية للعرض والاختبار." : ""
             };
+            element.GeoJson = RoadGeometry.For(element);
             ElementCondition.SetGis(element, udi);
             db.Elements.Add(element);
             elements.Add(element);

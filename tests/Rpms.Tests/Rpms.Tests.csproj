@@ -13,5 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Rpms.Domain\Rpms.Domain.csproj" />
     <ProjectReference Include="..\..\src\Rpms.Infrastructure\Rpms.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Rpms.Web\Rpms.Web.csproj" />
   </ItemGroup>
 </Project>
