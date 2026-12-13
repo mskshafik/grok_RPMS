@@ -51,6 +51,13 @@ public class AppDbContext : DbContext
         b.Entity<NetworkElement>().HasIndex(x => x.Code).IsUnique();
         b.Entity<NetworkElement>().HasIndex(x => x.MunicipalityId);
         b.Entity<NetworkElement>().HasIndex(x => x.Kind);
+        // Sector is also reached through Municipality. Cascading both is two delete
+        // paths, which SQL Server rejects when creating the schema.
+        b.Entity<NetworkElement>()
+            .HasOne(x => x.Sector)
+            .WithMany()
+            .HasForeignKey(x => x.SectorId)
+            .OnDelete(DeleteBehavior.Restrict);
         b.Entity<SettingEntry>().HasKey(x => x.Key);
         b.Entity<Complaint>().HasIndex(x => x.Number).IsUnique();
         b.Entity<WorkOrder>().HasIndex(x => x.Number).IsUnique();

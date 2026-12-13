@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Rpms.Domain\Rpms.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Rpms.Infrastructure\Rpms.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

@@ -19,7 +19,11 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     {
         var sql = builder.Configuration.GetConnectionString("SqlServer")
             ?? throw new InvalidOperationException("عيّن ConnectionStrings:SqlServer عند اختيار SqlServer.");
-        options.UseSqlServer(sql);
+        options.UseSqlServer(sql, sqlOptions =>
+        {
+            // Azure SQL drops idle connections; retry transient faults without changing query results.
+            sqlOptions.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
+        });
     }
     else
     {
@@ -98,6 +102,8 @@ app.UseForwardedHeaders();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    // EF Core 8 creates the schema when the database is missing or empty, including
+    // an Azure SQL database that was provisioned without tables.
     db.Database.EnsureCreated();
     if (!db.Users.Any()) DemoSeed.Run(db);
 }
@@ -109,11 +115,13 @@ app.Use(async (ctx, next) =>
 {
     ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
     ctx.Response.Headers["X-Frame-Options"] = "DENY";
-    ctx.Response.Headers["Referrer-Policy"] = "same-origin";
+    // same-origin strips Referer on cross-origin tile requests. OSM's tile servers
+    // answer that with the "403 Access blocked" image (x-blocked: No referer sent).
+    ctx.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     ctx.Response.Headers["Content-Security-Policy"] =
-        "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; " +
+        "default-src 'self'; img-src 'self' data: https://server.arcgisonline.com; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; " +
-        "script-src 'self' 'unsafe-inline'; connect-src 'self' https://tile.openstreetmap.org https://*.tile.openstreetmap.org;";
+        "script-src 'self' 'unsafe-inline'; connect-src 'self' https://server.arcgisonline.com;";
     await next();
 });
 
