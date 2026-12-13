@@ -1,7 +1,7 @@
 @{
     var org = ViewBag.Org as string ?? "";
 }
-<div class="card" style="margin-bottom:14px">
+<div class="card stack-bottom">
     <div class="report-head">
         <div>
             <div class="note">@org</div>
@@ -11,10 +11,40 @@
     </div>
 </div>
 <div class="grid-3">
-    <a class="card" asp-action="Recommendation"><h3>توصية الصيانة</h3><p>ما الذي يجب صيانته أولاً، وبأي معالجة، وبكم؟</p></a>
-    <a class="card" asp-action="ByMunicipality"><h3>الحالة حسب البلدية</h3><p>أي البلديات أسوأ حالاً وأيها أفضل؟</p></a>
-    <a class="card" asp-action="Executed"><h3>الصيانة المنفذة</h3><p>كم نُفذ مساحةً وعدداً وبأي تكلفة؟</p></a>
-    <a class="card" asp-action="History"><h3>السجل التاريخي</h3><p>ما الذي نُفذ على كل عنصر؟</p></a>
-    <a class="card" asp-action="Contracts"><h3>العقود والمقاولون</h3><p>أي العقود نفذت الحصة الأكبر؟</p></a>
-    <a class="card" asp-action="Complaints"><h3>البلاغات</h3><p>كم بلاغاً وصل، وكم أُغلق ضمن المهلة؟</p></a>
+    <a class="card report-card" asp-action="Recommendation">
+        <span class="report-icon" aria-hidden="true"><svg class="ico"><use href="#i-wrench"></use></svg></span>
+        <h3>توصية الصيانة</h3>
+        <p>ما الذي يجب صيانته أولاً، وبأي معالجة، وبكم؟</p>
+        <span class="report-go">عرض التقرير <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+    </a>
+    <a class="card report-card" asp-action="ByMunicipality">
+        <span class="report-icon" aria-hidden="true"><svg class="ico"><use href="#i-chart"></use></svg></span>
+        <h3>الحالة حسب البلدية</h3>
+        <p>أي البلديات أسوأ حالاً وأيها أفضل؟</p>
+        <span class="report-go">عرض التقرير <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+    </a>
+    <a class="card report-card" asp-action="Executed">
+        <span class="report-icon" aria-hidden="true"><svg class="ico"><use href="#i-check"></use></svg></span>
+        <h3>الصيانة المنفذة</h3>
+        <p>كم نُفذ مساحةً وعدداً وبأي تكلفة؟</p>
+        <span class="report-go">عرض التقرير <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+    </a>
+    <a class="card report-card" asp-action="History">
+        <span class="report-icon" aria-hidden="true"><svg class="ico"><use href="#i-scroll"></use></svg></span>
+        <h3>السجل التاريخي</h3>
+        <p>ما الذي نُفذ على كل عنصر؟</p>
+        <span class="report-go">عرض التقرير <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+    </a>
+    <a class="card report-card" asp-action="Contracts">
+        <span class="report-icon" aria-hidden="true"><svg class="ico"><use href="#i-file"></use></svg></span>
+        <h3>العقود والمقاولون</h3>
+        <p>أي العقود نفذت الحصة الأكبر؟</p>
+        <span class="report-go">عرض التقرير <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+    </a>
+    <a class="card report-card" asp-action="Complaints">
+        <span class="report-icon" aria-hidden="true"><svg class="ico"><use href="#i-megaphone"></use></svg></span>
+        <h3>البلاغات</h3>
+        <p>كم بلاغاً وصل، وكم أُغلق ضمن المهلة؟</p>
+        <span class="report-go">عرض التقرير <svg class="ico" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+    </a>
 </div>

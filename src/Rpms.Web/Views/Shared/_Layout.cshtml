@@ -1,6 +1,10 @@
 @{
     var nav = ViewData["Nav"] as string ?? "";
     string On(string key) => nav == key ? "active" : "";
+    var who = User.Identity?.Name ?? "";
+    var roleName = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+    var roleLabel = roleName is null ? "" : Labels.Role(Enum.Parse<AppRole>(roleName));
+    var initial = string.IsNullOrWhiteSpace(who) ? "ر" : who.Trim()[..1];
 }
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -8,77 +12,103 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@(ViewData["Title"] ?? "RPMS") — نظام إدارة وصيانة الطرق والمحاور</title>
+    <script src="~/js/theme-init.js" asp-append-version="true"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+<a class="skip" href="#main">تخطي إلى المحتوى</a>
+@await Html.PartialAsync("_Sprite")
 <div class="shell">
     <aside class="side" id="side">
-        <div class="brand">
-            <div class="logo">ر</div>
-            <div>
-                <b>RPMS</b>
-                <span>صيانة الطرق والمحاور</span>
-            </div>
+        <div class="side-head">
+            <a class="brand" asp-controller="Home" asp-action="Index">
+                <div class="logo" aria-hidden="true"><svg class="ico"><use href="#i-map"></use></svg></div>
+                <div class="brand-text">
+                    <b>دروب</b>
+                    <span>RPMS · صيانة الطرق</span>
+                </div>
+            </a>
         </div>
-        <div class="nav-label">الرئيسية</div>
-        <a class="nav @On("dash")" asp-controller="Home" asp-action="Index">لوحة المؤشرات</a>
-        <div class="nav-label">الشبكة والفحوصات</div>
-        <a class="nav @On("elements")" asp-controller="Elements" asp-action="Index">عناصر الشبكة</a>
-        <a class="nav @On("inspections")" asp-controller="Inspections" asp-action="Index">الفحوصات</a>
-        <a class="nav @On("pci")" asp-controller="Inspections" asp-action="Calculator">حاسبة PCI</a>
-        <a class="nav @On("field")" asp-controller="Inspections" asp-action="Samples">المسح الميداني</a>
-        <a class="nav @On("surveys")" asp-controller="Surveys" asp-action="Index">دفعات المسح</a>
-        <a class="nav @On("schedule")" asp-controller="Surveys" asp-action="Schedule">جدولة المسوحات</a>
-        <a class="nav @On("assets")" asp-controller="Assets" asp-action="Index">الأصول</a>
-        <div class="nav-label">إدارة الصيانة</div>
-        <a class="nav @On("complaints")" asp-controller="Complaints" asp-action="Index">البلاغات</a>
-        <a class="nav @On("orders")" asp-controller="WorkOrders" asp-action="Index">أعمال الصيانة</a>
-        <a class="nav @On("plan")" asp-controller="Plans" asp-action="Index">خطة الصيانة</a>
-        <a class="nav @On("preventive")" asp-controller="Preventive" asp-action="Index">الصيانة الوقائية</a>
-        <a class="nav @On("assign")" asp-controller="Assignments" asp-action="Index">تعميد العناصر</a>
-        <a class="nav @On("contracts")" asp-controller="Contracts" asp-action="Index">العقود</a>
-        <div class="nav-label">التحليل والتقارير</div>
-        <a class="nav @On("pcr")" asp-controller="Pcr" asp-action="Index">المؤشرات المركّبة</a>
-        <a class="nav @On("forecast")" asp-controller="Forecasts" asp-action="Index">التوقعات</a>
-        <a class="nav @On("map")" asp-controller="Map" asp-action="Index">الخريطة</a>
-        <a class="nav @On("reports")" asp-controller="Reports" asp-action="Index">التقارير</a>
-        <a class="nav @On("assistant")" asp-controller="Assistant" asp-action="Index">المساعد الذكي</a>
-        @if (User.IsAdmin())
-        {
-            <div class="nav-label">النظام</div>
-            <a class="nav @On("settings")" asp-controller="Settings" asp-action="Index">الإعدادات</a>
-            <a class="nav @On("users")" asp-controller="Users" asp-action="Index">المستخدمون</a>
-            <a class="nav @On("activity")" asp-controller="Activity" asp-action="Index">سجل النشاط</a>
-        }
+        <nav class="side-nav" aria-label="التنقل الرئيسي">
+            <div class="nav-label">الرئيسية</div>
+            <a class="nav @On("dash")" asp-controller="Home" asp-action="Index" title="لوحة المؤشرات"><svg class="ico" aria-hidden="true"><use href="#i-dashboard"></use></svg><span class="nav-text">لوحة المؤشرات</span></a>
+            <div class="nav-label">الشبكة والفحوصات</div>
+            <a class="nav @On("elements")" asp-controller="Elements" asp-action="Index" title="عناصر الشبكة"><svg class="ico" aria-hidden="true"><use href="#i-network"></use></svg><span class="nav-text">عناصر الشبكة</span></a>
+            <a class="nav @On("inspections")" asp-controller="Inspections" asp-action="Index" title="الفحوصات"><svg class="ico" aria-hidden="true"><use href="#i-clipboard"></use></svg><span class="nav-text">الفحوصات</span></a>
+            <a class="nav @On("pci")" asp-controller="Inspections" asp-action="Calculator" title="حاسبة PCI"><svg class="ico" aria-hidden="true"><use href="#i-calculator"></use></svg><span class="nav-text">حاسبة PCI</span></a>
+            <a class="nav @On("field")" asp-controller="Inspections" asp-action="Samples" title="المسح الميداني"><svg class="ico" aria-hidden="true"><use href="#i-compass"></use></svg><span class="nav-text">المسح الميداني</span></a>
+            <a class="nav @On("surveys")" asp-controller="Surveys" asp-action="Index" title="دفعات المسح"><svg class="ico" aria-hidden="true"><use href="#i-layers"></use></svg><span class="nav-text">دفعات المسح</span></a>
+            <a class="nav @On("schedule")" asp-controller="Surveys" asp-action="Schedule" title="جدولة المسوحات"><svg class="ico" aria-hidden="true"><use href="#i-calendar"></use></svg><span class="nav-text">جدولة المسوحات</span></a>
+            <a class="nav @On("assets")" asp-controller="Assets" asp-action="Index" title="الأصول"><svg class="ico" aria-hidden="true"><use href="#i-boxes"></use></svg><span class="nav-text">الأصول</span></a>
+            <div class="nav-label">إدارة الصيانة</div>
+            <a class="nav @On("complaints")" asp-controller="Complaints" asp-action="Index" title="البلاغات"><svg class="ico" aria-hidden="true"><use href="#i-megaphone"></use></svg><span class="nav-text">البلاغات</span></a>
+            <a class="nav @On("orders")" asp-controller="WorkOrders" asp-action="Index" title="أعمال الصيانة"><svg class="ico" aria-hidden="true"><use href="#i-wrench"></use></svg><span class="nav-text">أعمال الصيانة</span></a>
+            <a class="nav @On("plan")" asp-controller="Plans" asp-action="Index" title="خطة الصيانة"><svg class="ico" aria-hidden="true"><use href="#i-calendar"></use></svg><span class="nav-text">خطة الصيانة</span></a>
+            <a class="nav @On("preventive")" asp-controller="Preventive" asp-action="Index" title="الصيانة الوقائية"><svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg><span class="nav-text">الصيانة الوقائية</span></a>
+            <a class="nav @On("assign")" asp-controller="Assignments" asp-action="Index" title="تعميد العناصر"><svg class="ico" aria-hidden="true"><use href="#i-link"></use></svg><span class="nav-text">تعميد العناصر</span></a>
+            <a class="nav @On("contracts")" asp-controller="Contracts" asp-action="Index" title="العقود"><svg class="ico" aria-hidden="true"><use href="#i-file"></use></svg><span class="nav-text">العقود</span></a>
+            <div class="nav-label">التحليل والتقارير</div>
+            <a class="nav @On("pcr")" asp-controller="Pcr" asp-action="Index" title="المؤشرات المركّبة"><svg class="ico" aria-hidden="true"><use href="#i-gauge"></use></svg><span class="nav-text">المؤشرات المركّبة</span></a>
+            <a class="nav @On("forecast")" asp-controller="Forecasts" asp-action="Index" title="التوقعات"><svg class="ico" aria-hidden="true"><use href="#i-trend"></use></svg><span class="nav-text">التوقعات</span></a>
+            <a class="nav @On("map")" asp-controller="Map" asp-action="Index" title="الخريطة"><svg class="ico" aria-hidden="true"><use href="#i-map"></use></svg><span class="nav-text">الخريطة</span></a>
+            <a class="nav @On("reports")" asp-controller="Reports" asp-action="Index" title="التقارير"><svg class="ico" aria-hidden="true"><use href="#i-chart"></use></svg><span class="nav-text">التقارير</span></a>
+            <a class="nav @On("assistant")" asp-controller="Assistant" asp-action="Index" title="المساعد الذكي"><svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg><span class="nav-text">المساعد الذكي</span></a>
+            @if (User.IsAdmin())
+            {
+                <div class="nav-label">النظام</div>
+                <a class="nav @On("settings")" asp-controller="Settings" asp-action="Index" title="الإعدادات"><svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg><span class="nav-text">الإعدادات</span></a>
+                <a class="nav @On("users")" asp-controller="Users" asp-action="Index" title="المستخدمون"><svg class="ico" aria-hidden="true"><use href="#i-users"></use></svg><span class="nav-text">المستخدمون</span></a>
+                <a class="nav @On("activity")" asp-controller="Activity" asp-action="Index" title="سجل النشاط"><svg class="ico" aria-hidden="true"><use href="#i-scroll"></use></svg><span class="nav-text">سجل النشاط</span></a>
+            }
+        </nav>
     </aside>
+    <button type="button" class="nav-backdrop" id="nav-backdrop" hidden aria-label="إغلاق القائمة"></button>
     <div class="content">
         <header class="top">
-            <div>
-                <div class="crumb">RPMS / نظام إدارة وصيانة الطرق والمحاور</div>
-                <h1>@ViewData["Title"]</h1>
-            </div>
-            <div class="top-actions">
-                <button class="ghost menu-btn" type="button" id="menu-btn">القائمة</button>
-                <button class="ghost" type="button" id="search-open">بحث سريع</button>
-                <button class="ghost" type="button" id="theme-btn">المظهر</button>
-                <a class="ghost" asp-controller="Assistant" asp-action="Index">المساعد</a>
-                <span class="who">@User.Identity?.Name · @Labels.Role(Enum.Parse<AppRole>(User.FindFirst(System.Security.Claims.ClaimTypes.Role)!.Value))</span>
-                <form method="post" action="/account/logout">
-                    @Html.AntiForgeryToken()
-                    <button class="ghost" type="submit">خروج</button>
-                </form>
+            <div class="top-bar">
+                <div class="top-title">
+                    <div class="crumb">دروب / نظام إدارة وصيانة الطرق والمحاور</div>
+                    <h1>@ViewData["Title"]</h1>
+                </div>
+                <div class="top-actions">
+                    <button class="icon-btn menu-btn" type="button" id="menu-btn" aria-label="فتح القائمة" aria-expanded="false" aria-controls="side"><svg class="ico" aria-hidden="true"><use href="#i-menu"></use></svg></button>
+                    <button class="icon-btn collapse-btn" type="button" id="collapse-btn" aria-label="طي القائمة" aria-expanded="true"><svg class="ico" aria-hidden="true"><use href="#i-panel"></use></svg></button>
+                    <button class="ghost search-trigger" type="button" id="search-open" aria-label="بحث سريع">
+                        <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
+                        <span>بحث سريع</span>
+                        <kbd>Ctrl+K</kbd>
+                    </button>
+                    <div class="palette-switch" role="radiogroup" aria-label="سمة الألوان">
+                        <button type="button" class="swatch-btn" role="radio" data-palette-choice="riyadh" aria-label="رؤية الرياض" title="رؤية الرياض"><span class="swatch" data-swatch="riyadh"></span></button>
+                        <button type="button" class="swatch-btn" role="radio" data-palette-choice="command" aria-label="مركز العمليات الذكي" title="مركز العمليات الذكي"><span class="swatch" data-swatch="command"></span></button>
+                        <button type="button" class="swatch-btn" role="radio" data-palette-choice="najd" aria-label="الأصالة النجدية الحديثة" title="الأصالة النجدية الحديثة"><span class="swatch" data-swatch="najd"></span></button>
+                    </div>
+                    <button class="icon-btn" type="button" id="theme-btn" aria-label="التبديل إلى الوضع الداكن" aria-pressed="false">
+                        <svg class="ico when-light" aria-hidden="true"><use href="#i-moon"></use></svg>
+                        <svg class="ico when-dark" aria-hidden="true" hidden><use href="#i-sun"></use></svg>
+                    </button>
+                    <a class="ghost" asp-controller="Assistant" asp-action="Index">المساعد</a>
+                    <span class="who">
+                        <span class="avatar" aria-hidden="true">@initial</span>
+                        <span class="who-meta"><b>@who</b><span class="note">@roleLabel</span></span>
+                    </span>
+                    <form method="post" action="/account/logout">
+                        @Html.AntiForgeryToken()
+                        <button class="ghost" type="submit">خروج</button>
+                    </form>
+                </div>
             </div>
         </header>
-        <main class="page">
-            @if (TempData["Ok"] is string ok) { <div class="flash ok">@ok</div> }
-            @if (TempData["Err"] is string err) { <div class="flash err">@err</div> }
+        <main class="page" id="main">
+            @if (TempData["Ok"] is string ok) { <div class="flash ok" role="status">@ok</div> }
+            @if (TempData["Err"] is string err) { <div class="flash err" role="alert">@err</div> }
             @RenderBody()
         </main>
     </div>
 </div>
-<dialog id="search-dialog">
+<dialog id="search-dialog" aria-label="بحث سريع">
     <form id="search-form">
         <label class="field">بحث في العناصر والبلاغات والأوامر
             <input id="search-q" type="search" placeholder="رمز، اسم، رقم بلاغ..." autocomplete="off" />
