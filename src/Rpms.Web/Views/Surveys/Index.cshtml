@@ -28,7 +28,7 @@
 }
 <form class="card filters" method="get">
     <label class="field">الحالة
-        <select name="status" onchange="this.form.submit()">
+        <select name="status" data-auto-submit>
             <option value="">كل الحالات</option>
             @foreach (BatchStatus status in Enum.GetValues<BatchStatus>()) { <option value="@status" selected="@(ViewBag.Status as BatchStatus? == status)">@Labels.Batch(status)</option> }
         </select>

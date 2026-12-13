@@ -1,3 +1,36 @@
+function note(text) {
+  const node = document.createElement("div");
+  node.className = "note";
+  node.textContent = text;
+  return node;
+}
+
+function safeUrl(url) {
+  if (typeof url !== "string") return "#";
+  if (!url.startsWith("/") || url.startsWith("//") || url.includes("\\") || /[\u0000-\u001f]/.test(url)) return "#";
+  return url;
+}
+
+function mapPopup(point) {
+  const popup = document.createElement("div");
+  const title = document.createElement("b");
+  title.textContent = point.code == null ? "" : String(point.code);
+  const name = document.createElement("div");
+  name.textContent = point.name == null ? "" : String(point.name);
+  const udi = point.udi === null || point.udi === undefined ? "—" : String(point.udi);
+  const meta = document.createElement("div");
+  meta.textContent = (point.kind || "") + " · " + (point.band || "") + " · " + udi;
+  popup.append(title, name, meta);
+  const id = String(point.id ?? "");
+  if (/^\d+$/.test(id)) {
+    const link = document.createElement("a");
+    link.href = "/Elements/Details/" + id;
+    link.textContent = "التفاصيل";
+    popup.append(link);
+  }
+  return popup;
+}
+
 (() => {
   const root = document.documentElement;
   const saved = localStorage.getItem("rpms-theme");
@@ -10,6 +43,21 @@
   });
   document.getElementById("menu-btn")?.addEventListener("click", () => {
     document.getElementById("side")?.classList.toggle("open");
+  });
+
+  document.querySelectorAll("select[data-auto-submit]").forEach((select) => {
+    select.addEventListener("change", () => {
+      if (select.form) select.form.submit();
+    });
+  });
+  document.querySelectorAll("[data-fill-ask]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const ask = document.getElementById("ask-text");
+      if (ask) ask.value = button.textContent || "";
+    });
+  });
+  document.querySelectorAll("[data-print]").forEach((button) => {
+    button.addEventListener("click", () => window.print());
   });
 
   const dialog = document.getElementById("search-dialog");
@@ -31,12 +79,34 @@
     clearTimeout(timer);
     timer = setTimeout(async () => {
       const q = input.value.trim();
-      if (!q) { results.innerHTML = ""; return; }
-      const response = await fetch("/search?q=" + encodeURIComponent(q));
-      const hits = await response.json();
-      results.innerHTML = hits.map(hit =>
-        `<a class="search-hit" href="${hit.url}"><b>${hit.title}</b><div class="note">${hit.meta}</div></a>`
-      ).join("") || `<div class="note">لا نتائج.</div>`;
+      if (!results) return;
+      if (!q) { results.replaceChildren(); return; }
+      let hits = [];
+      try {
+        const response = await fetch("/search?q=" + encodeURIComponent(q), { headers: { "Accept": "application/json" } });
+        if (!response.ok) throw new Error("search");
+        hits = await response.json();
+      } catch {
+        results.replaceChildren(note("تعذر البحث."));
+        return;
+      }
+      if (!Array.isArray(hits) || hits.length === 0) {
+        results.replaceChildren(note("لا نتائج."));
+        return;
+      }
+      const nodes = hits.map((hit) => {
+        const link = document.createElement("a");
+        link.className = "search-hit";
+        link.href = safeUrl(hit && hit.url);
+        const title = document.createElement("b");
+        title.textContent = hit && hit.title ? String(hit.title) : "";
+        const meta = document.createElement("div");
+        meta.className = "note";
+        meta.textContent = hit && hit.meta ? String(hit.meta) : "";
+        link.append(title, meta);
+        return link;
+      });
+      results.replaceChildren(...nodes);
     }, 180);
   });
 
@@ -110,7 +180,7 @@
     points.forEach(point => {
       const color = mode === "class" ? (classColors[point.cls] || "#64748b") : (colors[point.bandKey] || "#94a3b8");
       const marker = L.circleMarker([point.lat, point.lng], { radius: 8, color, fillColor: color, fillOpacity: .9, weight: 1 });
-      marker.bindPopup(`<b>${point.code}</b><br>${point.name}<br>${point.kind} · ${point.band} · ${point.udi ?? "—"}<br><a href="/Elements/Details/${point.id}">التفاصيل</a>`);
+      marker.bindPopup(mapPopup(point));
       (layers[point.kindKey] || layers.Section).addLayer(marker);
       bounds.push([point.lat, point.lng]);
     });

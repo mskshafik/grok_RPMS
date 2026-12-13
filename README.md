@@ -19,9 +19,9 @@ Open `http://localhost:5080`.
 
 ثم افتح `http://localhost:5080`.
 
-SQLite is the default. The file `src/Rpms.Web/rpms.db` is created and seeded on first run. Delete that file and start again to restore the demo data.
+SQLite is the default. The file `src/Rpms.Web/rpms.db` is created on first run and, in Development, seeded with demo data. Delete that file and start again in Development to restore the demo data.
 
-قاعدة البيانات الافتراضية SQLite في `src/Rpms.Web/rpms.db`. تُنشأ وتُبذَر تلقائياً عند أول تشغيل. لحذف البيانات والعودة للبذرة احذف الملف ثم أعد التشغيل.
+قاعدة البيانات الافتراضية SQLite في `src/Rpms.Web/rpms.db`. تُنشأ عند أول تشغيل، وتُبذَر ببيانات التجربة في بيئة التطوير. لحذف البيانات والعودة للبذرة احذف الملف ثم أعد التشغيل في Development.
 
 ### SQL Server
 
@@ -51,6 +51,10 @@ Leave `Database:Provider` as `Sqlite` to keep the default.
 | Engineer / مهندس | engineer | Engineer@123 |
 | Inspector / فاحص | inspector | Inspector@123 |
 | Viewer / مشاهد | viewer | Viewer@123 |
+
+These accounts, the login-page shortcuts, and the default API key are created only in Development, or when `Security:EnableDemoMode` is `true`. Production keeps that flag `false`. Users already stored in the database are left unchanged.
+
+تُنشأ هذه الحسابات واختصارات صفحة الدخول ومفتاح الواجهة الافتراضي في بيئة التطوير فقط، أو عند ضبط `Security:EnableDemoMode` على `true`. الإنتاج يبقي العلم `false`. المستخدمون الموجودون في قاعدة البيانات لا يُمسّون.
 
 The viewer can open every screen and cannot save. Plan items and survey batches must be approved by someone other than the person who created them.
 
@@ -94,7 +98,7 @@ tests/Rpms.Tests           calculator and duty-separation tests
 - Dashboard and six reports with filter, export, and print
 - A read-only assistant that answers from the database and does not receive reporter names or phone numbers
 - Users, activity log, and settings (deadlines, unit prices, deterioration rates)
-- `/api/v1` with a signed-in session or the `X-Api-Key` header
+- `/api/v1` with a signed-in session or the `X-Api-Key` header. The key comes from `Security:ApiKey` or a SHA-256 digest in Settings, and list routes are paged (`page`, `pageSize`, default 50, maximum 200)
 
 عناصر الشبكة، الخريطة، الأصول، العقود والتعميد، الفحوصات وحاسبة PCI، دفعات المسح، المؤشر المركّب، التوقعات، الخطة، الصيانة الوقائية، البلاغات، أوامر الصيانة، لوحة المؤشرات، التقارير، والمساعد.
 
@@ -102,6 +106,6 @@ PCI deduct curves are an operational approximation of the ASTM procedure, not th
 
 منحنيات خصم PCI تقريب تشغيلي لخطوات المعيار وليست مخططات ASTM المرخّصة.
 
-Behind an HTTPS reverse proxy such as Cloudflare Tunnel, the app honors `X-Forwarded-For` and `X-Forwarded-Proto`. Auth and antiforgery cookies are `SameSite=Lax` and `Secure` when the forwarded scheme is HTTPS. The app does not redirect HTTP to HTTPS.
+Behind an HTTPS reverse proxy such as Azure App Service or Cloudflare Tunnel, forwarded headers are applied before HTTPS redirection, so `X-Forwarded-Proto: https` does not loop. Outside Development the app sends HSTS, redirects HTTP to HTTPS, and marks the `rpms.auth` and `rpms.antiforgery` cookies `Secure`. Set `Security__ApiKey` and leave `Security__EnableDemoMode` false in Azure App Settings.
 
-خلف نفق HTTPS يقرأ التطبيق ترويستي الوكيل، ولا يعيد توجيه HTTP إلى HTTPS حتى لا تدور حلقة إعادة توجيه.
+خلف وكيل HTTPS تُقرأ ترويسات التوجيه قبل إعادة التوجيه إلى HTTPS، فلا تدور حلقة إذا كانت `X-Forwarded-Proto` تساوي `https`. خارج بيئة التطوير يُرسل التطبيق HSTS ويعيد توجيه HTTP إلى HTTPS ويضبط الكوكيز `Secure`. في Azure App Settings عيّن `Security__ApiKey` واترك `Security__EnableDemoMode` على `false`.

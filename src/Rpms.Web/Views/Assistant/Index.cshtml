@@ -9,7 +9,7 @@
         <div class="suggest">
             @foreach (var sample in new[] { "ما مساحة الشبكة حالياً؟", "أي بلدية نسبة العناصر الضعيفة فيها أعلى؟", "كم بلاغاً متأخراً الآن؟", "ما حالة R-0005 وآخر صيانة له؟", "ما الميزانية اللازمة للحفاظ على الحالة؟" })
             {
-                <button type="button" onclick="document.getElementById('ask-text').value=this.innerText">@sample</button>
+                <button type="button" data-fill-ask>@sample</button>
             }
         </div>
         <form method="post" asp-action="Ask" style="margin-top:12px">

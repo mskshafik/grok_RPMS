@@ -17,13 +17,16 @@
             <div style="height:14px"></div>
             <button class="btn-primary" type="submit" style="width:100%">دخول</button>
         </form>
-        <h3>حسابات التجربة</h3>
-        <table class="accounts">
-            <tr><td>مدير النظام</td><td>admin</td><td>Admin@123</td><td><button type="button" data-user="admin" data-pass="Admin@123">تعبئة</button></td></tr>
-            <tr><td>مدير إدارة</td><td>manager</td><td>Manager@123</td><td><button type="button" data-user="manager" data-pass="Manager@123">تعبئة</button></td></tr>
-            <tr><td>مهندس</td><td>engineer</td><td>Engineer@123</td><td><button type="button" data-user="engineer" data-pass="Engineer@123">تعبئة</button></td></tr>
-            <tr><td>فاحص</td><td>inspector</td><td>Inspector@123</td><td><button type="button" data-user="inspector" data-pass="Inspector@123">تعبئة</button></td></tr>
-            <tr><td>مشاهد</td><td>viewer</td><td>Viewer@123</td><td><button type="button" data-user="viewer" data-pass="Viewer@123">تعبئة</button></td></tr>
-        </table>
+        @if (ViewData["DemoMode"] as bool? == true)
+        {
+            <h3>حسابات التجربة</h3>
+            <table class="accounts">
+                <tr><td>مدير النظام</td><td>admin</td><td>Admin@123</td><td><button type="button" data-user="admin" data-pass="Admin@123">تعبئة</button></td></tr>
+                <tr><td>مدير إدارة</td><td>manager</td><td>Manager@123</td><td><button type="button" data-user="manager" data-pass="Manager@123">تعبئة</button></td></tr>
+                <tr><td>مهندس</td><td>engineer</td><td>Engineer@123</td><td><button type="button" data-user="engineer" data-pass="Engineer@123">تعبئة</button></td></tr>
+                <tr><td>فاحص</td><td>inspector</td><td>Inspector@123</td><td><button type="button" data-user="inspector" data-pass="Inspector@123">تعبئة</button></td></tr>
+                <tr><td>مشاهد</td><td>viewer</td><td>Viewer@123</td><td><button type="button" data-user="viewer" data-pass="Viewer@123">تعبئة</button></td></tr>
+            </table>
+        }
     </div>
 </div>

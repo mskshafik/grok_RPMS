@@ -11,7 +11,7 @@
     <div class="card kpi"><div class="label">حديثة</div><div class="value">@(Model.Count - stale.Count)</div></div>
 </section>
 <form class="card filters" method="get">
-    <label class="field">البلدية<select name="m" onchange="this.form.submit()"><option value="">الكل</option>@foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }</select></label>
+    <label class="field">البلدية<select name="m" data-auto-submit><option value="">الكل</option>@foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }</select></label>
 </form>
 <div class="card table-wrap">
     <table>

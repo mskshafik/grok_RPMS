@@ -1,0 +1,1 @@
+window.initRpmsMap && window.initRpmsMap();

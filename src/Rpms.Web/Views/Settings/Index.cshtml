@@ -2,11 +2,14 @@
     var prices = (List<UnitPrice>)ViewBag.Prices;
     int[] sla = (int[])ViewBag.Sla;
     decimal[] rates = (decimal[])ViewBag.Rates;
+    bool apiConfigured = ViewBag.ApiKeyConfigured is bool configured && configured;
+    string apiStatus = ViewBag.ApiKeyStatus as string ?? "";
 }
 <form class="card form-grid" method="post" asp-action="Save">
     <h2 class="span-3">تشغيل الجهة</h2>
     <label class="field span-2">اسم الجهة<input name="org" value="@ViewBag.Org" /></label>
-    <label class="field">مفتاح الواجهة البرمجية<input name="apiKey" value="@ViewBag.ApiKey" /></label>
+    <label class="field">مفتاح الواجهة البرمجية<input name="apiKey" type="password" autocomplete="new-password" value="" placeholder="@(apiConfigured ? "اتركه فارغاً للإبقاء على المفتاح" : "مفتاح جديد")" /></label>
+    <p class="note span-3">@apiStatus</p>
     <label class="field">قدم المسح بالأشهر<input name="stale" type="number" value="@ViewBag.Stale" /></label>
     <h3 class="span-3">مهل البلاغات بالأيام</h3>
     <label class="field">حرجة<input name="slaCritical" type="number" value="@sla[0]" /></label>
@@ -30,7 +33,7 @@
 </form>
 <section class="card" style="margin-top:14px">
     <h2>التكامل</h2>
-    <p>الواجهة البرمجية تحت <span class="mono">/api/v1</span> وتقبل جلسة المستخدم أو الترويسة <span class="mono">X-Api-Key</span>.</p>
+    <p>الواجهة البرمجية تحت <span class="mono">/api/v1</span> وتقبل جلسة المستخدم أو الترويسة <span class="mono">X-Api-Key</span>. المفتاح يُحفظ كبصمة SHA-256 أو يُقرأ من <span class="mono">Security:ApiKey</span> ولا يُعرض بعد ذلك. القوائم تُصفّح بـ <span class="mono">page</span> و<span class="mono">pageSize</span> (الافتراضي 50 والحد 200).</p>
     <ul>
         <li><span class="mono">GET /api/v1/health</span></li>
         <li><span class="mono">GET /api/v1/elements</span></li>

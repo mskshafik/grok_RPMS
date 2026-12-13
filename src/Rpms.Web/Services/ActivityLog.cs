@@ -24,4 +24,18 @@ public class ActivityLog
         Add(user, action, entity, entityId, details);
         await _db.SaveChangesAsync();
     }
+
+    public void Record(int? userId, string userName, string action, string entity, string entityId, string details)
+    {
+        _db.Activities.Add(new ActivityEntry
+        {
+            UserId = userId,
+            UserName = userName ?? "",
+            Action = action,
+            Entity = entity,
+            EntityId = entityId ?? "",
+            Details = details ?? "",
+            At = Clock.Now
+        });
+    }
 }

@@ -1,7 +1,7 @@
 @model ForecastVm
 <form class="card filters" method="get">
     <label class="field">السيناريو
-        <select name="scenario" onchange="this.form.submit()">
+        <select name="scenario" data-auto-submit>
             <option value="none" selected="@(Model.Scenario == "none")">بدون تدخل</option>
             <option value="plan" selected="@(Model.Scenario == "plan")">الخطة المعتمدة</option>
             <option value="hold" selected="@(Model.Scenario == "hold")">الحفاظ على مستوى الخدمة</option>

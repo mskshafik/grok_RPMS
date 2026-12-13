@@ -9,7 +9,7 @@
 </div>
 <form method="get" class="card filters">
     <label class="field">العنصر لعرض عيناته
-        <select name="elementId" onchange="this.form.submit()">
+        <select name="elementId" data-auto-submit>
             <option value="">—</option>
             @foreach (var element in elements) { <option value="@element.Id" selected="@(elementId == element.Id)">@element.Code — @element.Name</option> }
         </select>

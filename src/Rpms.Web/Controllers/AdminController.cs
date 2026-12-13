@@ -10,7 +10,11 @@ public class SettingsController : Controller
     private readonly AppDbContext _db;
     private readonly AppConfig _config;
     private readonly ActivityLog _log;
-    public SettingsController(AppDbContext db, AppConfig config, ActivityLog log) { _db = db; _config = config; _log = log; }
+    private readonly IConfiguration _configuration;
+    public SettingsController(AppDbContext db, AppConfig config, ActivityLog log, IConfiguration configuration)
+    {
+        _db = db; _config = config; _log = log; _configuration = configuration;
+    }
 
     public async Task<IActionResult> Index()
     {
@@ -18,7 +22,17 @@ public class SettingsController : Controller
         ViewData["Nav"] = "settings";
         ViewBag.Prices = await _db.UnitPrices.OrderBy(p => p.Treatment).ToListAsync();
         ViewBag.Org = await _config.Get("org.name", "إدارة الطرق والمحاور");
-        ViewBag.ApiKey = await _config.Get("api.key", "");
+        var stored = await _config.Get(ApiKeys.SettingKey, "");
+        var fromConfig = !string.IsNullOrWhiteSpace(_configuration["Security:ApiKey"]);
+        var fromStore = !string.IsNullOrWhiteSpace(stored);
+        ViewBag.ApiKeyConfigured = fromConfig || fromStore;
+        ViewBag.ApiKeyStatus = (fromConfig, fromStore) switch
+        {
+            (true, true) => "المفتاح مُعدّ من Security:ApiKey ومن بصمة SHA-256 في قاعدة البيانات. القيمة لا تُعرض.",
+            (true, false) => "المفتاح مُعدّ من Security:ApiKey (إعدادات التطبيق أو Azure App Settings) ولا يُخزَّن هنا.",
+            (false, true) => "المفتاح مُعدّ ومخزّن كبصمة SHA-256 فقط. لن تُعرض القيمة.",
+            _ => "لا يوجد مفتاح. أدخل مفتاحاً جديداً أو عيّن Security:ApiKey."
+        };
         ViewBag.Stale = await _config.Int("survey.staleMonths", 24);
         ViewBag.Sla = new[]
         {
@@ -50,7 +64,18 @@ public class SettingsController : Controller
         await _config.Set("forecast.rate.B", rateB.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await _config.Set("forecast.rate.C", rateC.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await _config.Set("forecast.rate.D", rateD.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        if (!string.IsNullOrWhiteSpace(apiKey)) await _config.Set("api.key", apiKey.Trim());
+        string? keyError = null;
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            var trimmed = apiKey.Trim();
+            if (trimmed.Length is < 8 or > 200)
+                keyError = "لم يُحفظ المفتاح: استخدم 8 أحرف على الأقل و 200 على الأكثر.";
+            else
+            {
+                await _config.Set(ApiKeys.SettingKey, ApiKeys.Hash(trimmed));
+                _log.Add(User, "تدوير", "مفتاح", "api.key", "استُبدلت بصمة مفتاح الواجهة البرمجية دون تخزين النص");
+            }
+        }
         var prices = await _db.UnitPrices.ToListAsync();
         for (int i = 0; i < priceId.Count && i < price.Count; i++)
         {
@@ -59,7 +84,8 @@ public class SettingsController : Controller
         }
         _log.Add(User, "تعديل", "إعدادات", "system", "تحديث المهل والأسعار ومعدلات التدهور");
         await _db.SaveChangesAsync();
-        TempData["Ok"] = "حُفظت الإعدادات.";
+        if (keyError is not null) TempData["Err"] = keyError;
+        else TempData["Ok"] = "حُفظت الإعدادات.";
         return RedirectToAction(nameof(Index));
     }
 }

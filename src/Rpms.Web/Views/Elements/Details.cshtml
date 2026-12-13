@@ -116,9 +116,5 @@
 @section Scripts {
     <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
     <script src="~/lib/leaflet/leaflet.js"></script>
-    <script>
-        const mini = document.getElementById("mini-map");
-        if (mini) { mini.id = "map"; mini.dataset.color = "band"; }
-        window.initRpmsMap && window.initRpmsMap();
-    </script>
+    <script src="~/js/mini-map.js" asp-append-version="true"></script>
 }

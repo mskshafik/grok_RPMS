@@ -4,8 +4,15 @@ namespace Rpms.Web.Data;
 
 public static class DemoSeed
 {
-    public static void Run(AppDbContext db)
+    /// <summary>
+    /// Loads the demonstration network. Demo accounts and the default API key are
+    /// inserted only when <paramref name="enableDemoAccounts"/> is true and the
+    /// database has no users yet. Existing users are never updated.
+    /// </summary>
+    public static void Run(AppDbContext db, bool enableDemoAccounts)
     {
+        if (!enableDemoAccounts || db.Users.Any()) return;
+
         var today = Clock.Today;
         var now = Clock.Now;
         var hasher = new PasswordHasher<AppUser>();
@@ -34,7 +41,7 @@ public static class DemoSeed
             new SettingEntry { Key = "forecast.rate.B", Value = "3.2" },
             new SettingEntry { Key = "forecast.rate.C", Value = "4.2" },
             new SettingEntry { Key = "forecast.rate.D", Value = "5.2" },
-            new SettingEntry { Key = "api.key", Value = "rpms-demo-key-2026" },
+            new SettingEntry { Key = ApiKeys.SettingKey, Value = ApiKeys.Hash("rpms-demo-key-2026") },
             new SettingEntry { Key = "org.name", Value = "إدارة الطرق والمحاور" },
             new SettingEntry { Key = "org.subtitle", Value = "نظام إدارة وصيانة الطرق والمحاور" });
 
