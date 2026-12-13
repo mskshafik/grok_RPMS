@@ -1,0 +1,75 @@
+@{
+    var elements = (List<NetworkElement>)ViewBag.Elements;
+    var samples = (List<SampleUnit>)ViewBag.Samples;
+    var result = ViewBag.Result as PciResult;
+    int? elementId = ViewBag.ElementId as int?;
+}
+<div class="card" style="margin-bottom:14px;background:#fff8eb">
+    منحنيات تجريبية: الحساب يتبع خطوات ASTM D6433 (كثافة العيب، قيمة الخصم، العدد المسموح m، ثم أعلى CDV). المنحنيات تقريب تشغيلي وليست مخططات ASTM المرخّصة، ولا تُعتمد وحدها في قرار هندسي.
+</div>
+<form method="get" class="card filters">
+    <label class="field">العنصر لعرض عيناته
+        <select name="elementId" onchange="this.form.submit()">
+            <option value="">—</option>
+            @foreach (var element in elements) { <option value="@element.Id" selected="@(elementId == element.Id)">@element.Code — @element.Name</option> }
+        </select>
+    </label>
+</form>
+<form method="post" asp-action="Calculate" class="card">
+    <input type="hidden" name="elementId" value="@elementId" />
+    <div class="form-grid">
+        <label class="field">وحدة العينة
+            <select name="sampleCode">
+                <option value="">المقطع كاملاً / عينة حرة</option>
+                @foreach (var sample in samples) { <option value="@sample.Code" selected="@(ViewBag.SampleCode as string == sample.Code)">@sample.Code · @sample.AreaM2 م²</option> }
+            </select>
+        </label>
+        <label class="field">مساحة وحدة العيّنة م²<input name="sampleArea" type="number" step="1" value="@(ViewBag.Area ?? 225)" /></label>
+    </div>
+    <p class="note">عادة نحو 225 م² ± 90 حسب ASTM. أدخل الكمية لكل شدة: منخفضة L، متوسطة M، عالية H.</p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>#</th><th>العيب</th><th>الوحدة</th><th>L</th><th>M</th><th>H</th></tr></thead>
+            <tbody>
+            @foreach (var def in DistressCatalog.All)
+            {
+                <tr>
+                    <td>@def.Code</td>
+                    <td>@def.NameAr<div class="note">@def.NameEn</div></td>
+                    <td>@def.Unit</td>
+                    <td><input name="d_@(def.Code)_L" type="number" step="0.01" min="0" /></td>
+                    <td><input name="d_@(def.Code)_M" type="number" step="0.01" min="0" /></td>
+                    <td><input name="d_@(def.Code)_H" type="number" step="0.01" min="0" /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="row-actions" style="margin-top:12px">
+        <button class="btn" name="save" value="false">احسب PCI</button>
+        @if (User.CanInspect()) { <button class="btn-primary" name="save" value="true">احسب واحفظ على العنصر</button> }
+    </div>
+</form>
+@if (result is not null)
+{
+    <section class="card" style="margin-top:14px">
+        <h2>PCI = @result.Pci.ToString("0.0") · @Labels.Band(result.Band)</h2>
+        <p>مجموع الخصم بعد الحد m = @result.TotalDeduct · أعلى CDV = @result.MaxCdv · q = @result.Q · العدد المسموح ≈ @result.Allowed</p>
+        <table>
+            <thead><tr><th>العيب</th><th>الشدة</th><th>الكمية</th><th>الكثافة</th><th>الخصم</th></tr></thead>
+            <tbody>
+            @foreach (var line in result.Lines)
+            {
+                <tr>
+                    <td>@DistressCatalog.Find(line.Code)?.NameAr</td>
+                    <td>@line.Severity</td>
+                    <td>@line.Quantity @line.Unit</td>
+                    <td>@line.Density</td>
+                    <td>@line.Deduct</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <p class="note">PCI المقطع يُحسب لاحقاً كمتوسط مرجّح بمساحة آخر فحص لكل وحدة عينة.</p>
+    </section>
+}

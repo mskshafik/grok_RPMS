@@ -1,0 +1,38 @@
+@model List<PreventiveSchedule>
+@{
+    var elements = (List<NetworkElement>)ViewBag.Elements;
+    var today = Clock.Today;
+}
+@if (User.CanEngineer())
+{
+    <form class="card form-grid" method="post" asp-action="Create" style="margin-bottom:14px">
+        <h3 class="span-3">جدول جديد</h3>
+        <label class="field span-2">العنصر<select name="elementId">@foreach (var element in elements) { <option value="@element.Id">@element.Code — @element.Name</option> }</select></label>
+        <label class="field">العنوان<input name="title" required /></label>
+        <label class="field">المعالجة<select name="treatment">@foreach (TreatKind treat in Enum.GetValues<TreatKind>()) { if (treat == TreatKind.Monitor) continue; <option value="@treat">@Labels.Treat(treat)</option> }</select></label>
+        <label class="field">كل كم شهر<input name="intervalMonths" type="number" value="6" /></label>
+        <label class="field">الاستحقاق القادم<input type="date" name="nextDue" value="@today.ToString("yyyy-MM-dd")" /></label>
+        <div><button class="btn-primary">حفظ</button></div>
+    </form>
+}
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>الجدول</th><th>العنصر</th><th>الدورية</th><th>آخر تنفيذ</th><th>الاستحقاق</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var row in Model)
+        {
+            bool due = row.NextDue.Date <= today;
+            bool soon = !due && row.NextDue.Date <= today.AddDays(30);
+            <tr>
+                <td>@row.Title<div class="note">@Labels.Treat(row.Treatment)</div></td>
+                <td>@row.Element?.Code</td>
+                <td>@row.IntervalMonths شهراً</td>
+                <td>@(row.LastDone is null ? "—" : Fmt.Date(row.LastDone.Value))</td>
+                <td>@Fmt.Date(row.NextDue)</td>
+                <td>@if (due) { <span class="pill bad">مستحق</span> } else if (soon) { <span class="pill acceptable">قريب</span> } else { <span class="pill good">مجدول</span> }</td>
+                <td>@if (User.CanEngineer()) { <form method="post" asp-action="Generate"><input type="hidden" name="id" value="@row.Id" /><button class="btn-soft">توليد أمر</button></form> }</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,48 @@
+@model List<Contract>
+@{
+    var orders = (List<WorkOrder>)ViewBag.Orders;
+    var today = Clock.Today;
+}
+@if (User.CanManage())
+{
+    <form class="card form-grid" method="post" asp-action="Create" style="margin-bottom:14px">
+        <h3 class="span-3">عقد جديد</h3>
+        <label class="field">الرقم<input name="number" required /></label>
+        <label class="field span-2">العنوان<input name="title" required /></label>
+        <label class="field">المقاول<input name="contractor" required /></label>
+        <label class="field">البداية<input type="date" name="startDate" required /></label>
+        <label class="field">النهاية<input type="date" name="endDate" required /></label>
+        <label class="field">القيمة<input type="number" step="0.01" name="value" /></label>
+        <label class="field span-2">ملاحظات<input name="notes" /></label>
+        <div><button class="btn-primary">حفظ</button></div>
+    </form>
+}
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>العقد</th><th>المقاول</th><th>المدة</th><th>القيمة</th><th>الأوامر</th><th>المتأخر</th><th>تكلفة التنفيذ</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var contract in Model)
+        {
+            var mine = orders.Where(o => o.ContractId == contract.Id).ToList();
+            int late = mine.Count(o => (o.Status == OrderStatus.Draft || o.Status == OrderStatus.InProgress) && o.DueAt != null && o.DueAt.Value.Date < today);
+            bool ending = !contract.IsClosed && contract.EndDate.Date <= today.AddDays(30);
+            <tr>
+                <td><b>@contract.Number</b><div class="note">@contract.Title</div></td>
+                <td>@contract.Contractor</td>
+                <td>@Fmt.Date(contract.StartDate)<div class="note">حتى @Fmt.Date(contract.EndDate)</div>@if (ending) { <span class="pill bad">@(contract.EndDate.Date < today ? "منتهٍ" : "ينتهي قريباً")</span> }</td>
+                <td>@Fmt.Money(contract.Value)</td>
+                <td>@mine.Count</td>
+                <td>@late</td>
+                <td>@Fmt.Money(mine.SelectMany(o => o.Costs).Sum(c => c.Total))</td>
+                <td>
+                    @if (User.CanManage() && !contract.IsClosed)
+                    {
+                        <form method="post" asp-action="Close"><input type="hidden" name="id" value="@contract.Id" /><button class="btn">إغلاق</button></form>
+                    }
+                    else if (contract.IsClosed) { <span class="pill muted">مغلق</span> }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,122 @@
+@{
+    var plan = ViewBag.Plan as AnnualPlan;
+    int year = (int)ViewBag.Year;
+    var munis = (List<Municipality>)ViewBag.Munis;
+    var items = (List<PlanItem>)ViewBag.Items;
+    var budgets = (List<MuniBudgetRow>)ViewBag.Budgets;
+    decimal approved = items.Where(i => i.Status is ItemStatus.Approved or ItemStatus.InExecution or ItemStatus.Executed).Sum(i => i.Cost);
+    decimal proposed = items.Where(i => i.Status == ItemStatus.Proposed).Sum(i => i.Cost);
+    decimal executed = items.Where(i => i.Status == ItemStatus.Executed).Sum(i => i.Cost);
+    decimal budget = plan?.TotalBudget ?? 0;
+    decimal ratio = approved <= 0 ? 0 : Math.Round(executed / approved * 100m, 1);
+}
+<form class="card filters" method="get">
+    <label class="field">السنة<input type="number" name="year" value="@year" /></label>
+    <label class="field">البلدية<select name="m"><option value="">الكل</option>@foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }</select></label>
+    <label class="field">حالة البند<select name="status"><option value="">الكل</option>@foreach (ItemStatus status in Enum.GetValues<ItemStatus>()) { <option value="@status" selected="@(ViewBag.Status as ItemStatus? == status)">@Labels.Item(status)</option> }</select></label>
+    <button class="btn">عرض</button>
+    <a class="btn" asp-controller="Reports" asp-action="Recommendation">تصدير التوصية</a>
+</form>
+<section class="kpis">
+    <div class="card kpi"><div class="label">الميزانية</div><div class="value" style="font-size:22px">@Fmt.Money(budget)</div></div>
+    <div class="card kpi"><div class="label">المعتمد</div><div class="value" style="font-size:22px">@Fmt.Money(approved)</div></div>
+    <div class="card kpi"><div class="label">المقترح</div><div class="value" style="font-size:22px">@Fmt.Money(proposed)</div></div>
+    <div class="card kpi"><div class="label">المتبقي</div><div class="value" style="font-size:22px">@Fmt.Money(budget - approved)</div><div class="sub">المنفّذ من المعتمد @Fmt.Pct(ratio)</div></div>
+</section>
+<section class="card" style="margin-bottom:14px">
+    <h2>الميزانية حسب البلدية</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>البلدية</th><th>الميزانية</th><th>المعتمد</th><th>المقترح</th><th>المنفّذ</th><th>المتبقي</th><th>نسبة التنفيذ</th></tr></thead>
+            <tbody>
+            @foreach (var row in budgets)
+            {
+                <tr>
+                    <td>@row.Name</td><td>@Fmt.Money(row.Budget)</td><td>@Fmt.Money(row.Approved)</td><td>@Fmt.Money(row.Proposed)</td><td>@Fmt.Money(row.Executed)</td><td>@Fmt.Money(row.Remaining)</td>
+                    <td><div class="progress"><span style="width:@Math.Clamp(row.Ratio,0,100)%"></span></div>@Fmt.Pct(row.Ratio)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+@if (User.CanManage())
+{
+    <form class="card form-grid" method="post" asp-action="Budget" style="margin-bottom:14px">
+        <input type="hidden" name="year" value="@year" />
+        <h3 class="span-3">تعديل الميزانية</h3>
+        <label class="field">إجمالي الخطة<input name="total" type="number" step="1" value="@budget.ToString(System.Globalization.CultureInfo.InvariantCulture)" /></label>
+        @foreach (var row in budgets)
+        {
+            <label class="field">@row.Name
+                <input type="hidden" name="municipalityId" value="@row.MunicipalityId" />
+                <input name="amount" type="number" step="1" value="@row.Budget.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+            </label>
+        }
+        <div class="span-3"><button class="btn-primary">حفظ الميزانية</button></div>
+    </form>
+}
+<section class="card" style="margin-bottom:14px">
+    <h2>بنود الخطة</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>العنصر</th><th>البلدية</th><th>المعالجة</th><th>الحالة عند الخطة</th><th>التكلفة</th><th>الأولوية</th><th>الحالة</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var item in items)
+            {
+                <tr>
+                    <td><a asp-controller="Elements" asp-action="Details" asp-route-id="@item.ElementId">@item.Element?.Code</a><div class="note">@item.Element?.Name</div></td>
+                    <td>@item.Element?.Municipality?.Name</td>
+                    <td>@Labels.Treat(item.Treatment)</td>
+                    <td>@(item.ConditionAtPlan is null ? "—" : Fmt.N1(item.ConditionAtPlan.Value))</td>
+                    <td>@Fmt.Money(item.Cost)</td>
+                    <td>@Fmt.N1(item.Priority)</td>
+                    <td><span class="pill info">@Labels.Item(item.Status)</span></td>
+                    <td class="row-actions">
+                        @if (User.CanManage() && item.Status == ItemStatus.Proposed)
+                        {
+                            <form method="post" asp-action="Decide"><input type="hidden" name="id" value="@item.Id" /><button class="btn-primary" name="decision" value="approve">اعتماد</button> <button class="btn" name="decision" value="reject">رفض</button></form>
+                        }
+                        @if (User.CanEngineer() && item.Status == ItemStatus.Approved)
+                        {
+                            <form method="post" asp-action="ToOrder"><input type="hidden" name="id" value="@item.Id" /><button class="btn-soft">أمر تنفيذ</button></form>
+                        }
+                        @if (item.WorkOrderId is int wid) { <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@wid">الأمر</a> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+<section class="card">
+    <h2>مرشحون من التوصية</h2>
+    <p class="note">تُرتَّب العناصر التي مؤشرها دون 85 حسب الأولوية = (100 − UDI) × وزن التصنيف × لوغاريتم المساحة. الإضافة لا تعتمد البند؛ الاعتماد لشخص آخر.</p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>العنصر</th><th>UDI</th><th>المعالجة</th><th>التكلفة</th><th>الأولوية</th><th></th></tr></thead>
+            <tbody>
+            @foreach (dynamic rec in ViewBag.Recommendations)
+            {
+                <tr>
+                    <td>@rec.Element.Code<div class="note">@rec.Element.Name</div></td>
+                    <td>@Fmt.N1((decimal)rec.Element.Udi)</td>
+                    <td>@Labels.Treat((TreatKind)rec.Treat)</td>
+                    <td>@Fmt.Money((decimal)rec.Cost)</td>
+                    <td>@rec.Priority</td>
+                    <td>
+                        @if (User.CanEngineer())
+                        {
+                            <form method="post" asp-action="Add">
+                                <input type="hidden" name="elementId" value="@rec.Element.Id" />
+                                <input type="hidden" name="year" value="@year" />
+                                <button class="btn">أضف للخطة</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

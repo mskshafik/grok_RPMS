@@ -1,0 +1,124 @@
+@model ElementPage
+@{
+    var element = Model.Element;
+    var score = element.Udi ?? 0;
+}
+<div class="row-actions no-print" style="margin-bottom:12px">
+    <a class="btn" asp-action="Index">رجوع</a>
+    @if (User.CanEngineer()) { <a class="btn-primary" asp-action="Edit" asp-route-id="@element.Id">تعديل</a> }
+    <a class="btn" asp-controller="Complaints" asp-action="Index">البلاغات</a>
+</div>
+<div class="grid-2">
+    <section class="card">
+        <div class="row-actions">
+            <span class="pill info">@Labels.Kind(element.Kind)</span>
+            <span class="pill @Labels.BandCss(element.Band)">@Labels.Band(element.Band)</span>
+            <span class="pill muted">@Labels.Op(element.Status)</span>
+            <span class="pill muted">@Labels.Source(element.Source)</span>
+        </div>
+        <p class="note">@element.Sector?.Name · @element.Municipality?.Name · @element.District?.Name</p>
+        <h2>بيانات العنصر</h2>
+        <div class="stat-mini"><span>الرمز</span><b>@element.Code</b></div>
+        <div class="stat-mini"><span>الاسم</span><b>@element.Name</b></div>
+        <div class="stat-mini"><span>من / إلى</span><b>@element.FromPoint — @element.ToPoint</b></div>
+        <div class="stat-mini"><span>التصنيف</span><b>@element.Class</b></div>
+        <div class="stat-mini"><span>الطول</span><b>@Fmt.N1(element.LengthKm) كم</b></div>
+        <div class="stat-mini"><span>العرض</span><b>@Fmt.N1(element.WidthM) م</b></div>
+        <div class="stat-mini"><span>المساحة</span><b>@Fmt.N0(element.AreaM2) م²</b></div>
+        <div class="stat-mini"><span>المسارات</span><b>@element.LaneCount</b></div>
+        <div class="stat-mini"><span>السطح</span><b>@Labels.Surface(element.Surface)</b></div>
+        <div class="stat-mini"><span>UDI / PCI / PCR</span><b>@(element.Udi?.ToString("N1") ?? "—") / @(element.Pci?.ToString("N1") ?? "—") / @(element.Pcr?.ToString("N1") ?? "—")</b></div>
+        <div class="stat-mini"><span>السلامة</span><b>@(element.SafetyIndex?.ToString("N1") ?? "—")</b></div>
+        <div class="stat-mini"><span>آخر صيانة</span><b>@Labels.Maintenance(element)</b></div>
+        <div class="stat-mini"><span>آخر فحص / مسح</span><b>@(element.LastInspectionAt is null ? "—" : Fmt.Date(element.LastInspectionAt.Value)) / @(element.LastSurveyAt is null ? "—" : Fmt.Date(element.LastSurveyAt.Value))</b></div>
+        @if (!string.IsNullOrWhiteSpace(element.Notes)) { <p>@element.Notes</p> }
+    </section>
+    <section class="card">
+        <h2>المؤشر @Fmt.N0(score)</h2>
+        <div class="progress"><span style="width:@Math.Clamp(score,0,100)%"></span></div>
+        <p class="note">الموقع @element.Lat.ToString("0.000") , @element.Lng.ToString("0.000")</p>
+        <div id="mini-map" class="map" style="height:280px"></div>
+        <script id="map-data" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new[] { new { id = element.Id, code = element.Code, name = element.Name, kind = Labels.Kind(element.Kind), kindKey = element.Kind.ToString(), band = Labels.Band(element.Band), bandKey = element.Band.ToString(), cls = element.Class.ToString(), lat = element.Lat, lng = element.Lng, muni = element.Municipality?.Name, udi = element.Udi } }, new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Default }))</script>
+    </section>
+</div>
+<section class="card" style="margin-top:14px">
+    <h2>المسارات (@element.Lanes.Count)</h2>
+    <table><thead><tr><th>المسار</th><th>الاتجاه</th><th>النوع</th><th>العرض</th><th>ملاحظة</th></tr></thead>
+    <tbody>
+    @foreach (var lane in element.Lanes.OrderBy(l => l.Number))
+    {
+        <tr><td>@lane.Number</td><td>@Labels.Dir(lane.Direction)</td><td>@Labels.Use(lane.Use)</td><td>@lane.WidthM</td><td>@lane.ConditionNote</td></tr>
+    }
+    </tbody></table>
+</section>
+<section class="card" style="margin-top:14px">
+    <h2>الفحوصات (@element.Inspections.Count) — PCI المقطع @(element.Pci?.ToString("N1") ?? "—")</h2>
+    <table><thead><tr><th>التاريخ</th><th>العينة</th><th>المساحة</th><th>PCI</th><th>الفاحص</th><th>العيوب</th></tr></thead>
+    <tbody>
+    @foreach (var inspection in element.Inspections.OrderByDescending(i => i.InspectedAt))
+    {
+        <tr>
+            <td>@Fmt.Date(inspection.InspectedAt)</td>
+            <td>@(string.IsNullOrEmpty(inspection.SampleCode) ? "المقطع" : inspection.SampleCode)</td>
+            <td>@Fmt.N0(inspection.SampleAreaM2)</td>
+            <td><span class="pill @Labels.BandCss(inspection.Band)">@Fmt.N1(inspection.Pci)</span></td>
+            <td>@inspection.Inspector?.FullName</td>
+            <td>@string.Join("، ", inspection.Distresses.Select(d => DistressCatalog.Find(d.Code)?.NameAr + " " + d.Severity + " " + d.Quantity))</td>
+        </tr>
+    }
+    </tbody></table>
+</section>
+@if (Model.Pcr.Count > 0)
+{
+    <section class="card" style="margin-top:14px">
+        <h2>المؤشر المركّب</h2>
+        @foreach (var snap in Model.Pcr)
+        {
+            <p><b>PCR @Fmt.N1(snap.Pcr)</b> · ركوب @Fmt.N1(snap.Ride) · تشقق @Fmt.N1(snap.Crack) · تخدد @Fmt.N1(snap.Rut) · إنشائي @Fmt.N1(snap.Structural) · سلامة @Fmt.N1(snap.Safety)</p>
+            <p class="note">@snap.Interpretation</p>
+        }
+    </section>
+}
+<div class="grid-2" style="margin-top:14px">
+    <section class="card">
+        <h2>البلاغات</h2>
+        @foreach (var complaint in Model.Complaints)
+        {
+            var late = complaint.Status != TicketStatus.Closed && complaint.CreatedAt.Date.AddDays(complaint.SlaDays) < Clock.Today;
+            <div class="stat-mini"><span>@complaint.Number — @complaint.Title</span><span class="pill @(late ? "bad" : "muted")">@Labels.TicketStatusName(complaint.Status)</span></div>
+        }
+        @if (Model.Complaints.Count == 0) { <p class="note">لا بلاغات.</p> }
+    </section>
+    <section class="card">
+        <h2>أوامر الصيانة</h2>
+        @foreach (var order in Model.Orders)
+        {
+            <div class="stat-mini"><a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@order.Id">@order.Number</a><span>@Labels.Treat(order.Treatment)</span><span class="pill muted">@Labels.OrderStatusName(order.Status) · @order.ProgressPct%</span></div>
+        }
+        @if (Model.Orders.Count == 0) { <p class="note">لا أوامر.</p> }
+    </section>
+</div>
+<section class="card" style="margin-top:14px">
+    <h2>التعميدات والخطة والأصول</h2>
+    @foreach (var assignment in Model.Assignments)
+    {
+        <div class="stat-mini"><span>@assignment.Contract?.Number — @assignment.Contract?.Contractor</span><span>حتى @Fmt.Date(assignment.EndDate)</span></div>
+    }
+    @foreach (var item in Model.Items)
+    {
+        <div class="stat-mini"><span>خطة @item.Plan?.Year · @Labels.Treat(item.Treatment)</span><span>@Fmt.Money(item.Cost)</span><span class="pill info">@Labels.Item(item.Status)</span></div>
+    }
+    @foreach (var asset in element.Assets)
+    {
+        <div class="stat-mini"><span>@asset.Code @asset.Name</span><span>@Labels.AssetKindName(asset.Kind)</span><span class="pill muted">@Labels.AssetStateName(asset.Condition)</span></div>
+    }
+</section>
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script>
+        const mini = document.getElementById("mini-map");
+        if (mini) { mini.id = "map"; mini.dataset.color = "band"; }
+        window.initRpmsMap && window.initRpmsMap();
+    </script>
+}

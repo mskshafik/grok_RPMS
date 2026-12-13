@@ -1,0 +1,92 @@
+@{
+    var nav = ViewData["Nav"] as string ?? "";
+    string On(string key) => nav == key ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] ?? "RPMS") — نظام إدارة وصيانة الطرق والمحاور</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+<div class="shell">
+    <aside class="side" id="side">
+        <div class="brand">
+            <div class="logo">ر</div>
+            <div>
+                <b>RPMS</b>
+                <span>صيانة الطرق والمحاور</span>
+            </div>
+        </div>
+        <div class="nav-label">الرئيسية</div>
+        <a class="nav @On("dash")" asp-controller="Home" asp-action="Index">لوحة المؤشرات</a>
+        <div class="nav-label">الشبكة والفحوصات</div>
+        <a class="nav @On("elements")" asp-controller="Elements" asp-action="Index">عناصر الشبكة</a>
+        <a class="nav @On("inspections")" asp-controller="Inspections" asp-action="Index">الفحوصات</a>
+        <a class="nav @On("pci")" asp-controller="Inspections" asp-action="Calculator">حاسبة PCI</a>
+        <a class="nav @On("field")" asp-controller="Inspections" asp-action="Samples">المسح الميداني</a>
+        <a class="nav @On("surveys")" asp-controller="Surveys" asp-action="Index">دفعات المسح</a>
+        <a class="nav @On("schedule")" asp-controller="Surveys" asp-action="Schedule">جدولة المسوحات</a>
+        <a class="nav @On("assets")" asp-controller="Assets" asp-action="Index">الأصول</a>
+        <div class="nav-label">إدارة الصيانة</div>
+        <a class="nav @On("complaints")" asp-controller="Complaints" asp-action="Index">البلاغات</a>
+        <a class="nav @On("orders")" asp-controller="WorkOrders" asp-action="Index">أعمال الصيانة</a>
+        <a class="nav @On("plan")" asp-controller="Plans" asp-action="Index">خطة الصيانة</a>
+        <a class="nav @On("preventive")" asp-controller="Preventive" asp-action="Index">الصيانة الوقائية</a>
+        <a class="nav @On("assign")" asp-controller="Assignments" asp-action="Index">تعميد العناصر</a>
+        <a class="nav @On("contracts")" asp-controller="Contracts" asp-action="Index">العقود</a>
+        <div class="nav-label">التحليل والتقارير</div>
+        <a class="nav @On("pcr")" asp-controller="Pcr" asp-action="Index">المؤشرات المركّبة</a>
+        <a class="nav @On("forecast")" asp-controller="Forecasts" asp-action="Index">التوقعات</a>
+        <a class="nav @On("map")" asp-controller="Map" asp-action="Index">الخريطة</a>
+        <a class="nav @On("reports")" asp-controller="Reports" asp-action="Index">التقارير</a>
+        <a class="nav @On("assistant")" asp-controller="Assistant" asp-action="Index">المساعد الذكي</a>
+        @if (User.IsAdmin())
+        {
+            <div class="nav-label">النظام</div>
+            <a class="nav @On("settings")" asp-controller="Settings" asp-action="Index">الإعدادات</a>
+            <a class="nav @On("users")" asp-controller="Users" asp-action="Index">المستخدمون</a>
+            <a class="nav @On("activity")" asp-controller="Activity" asp-action="Index">سجل النشاط</a>
+        }
+    </aside>
+    <div class="content">
+        <header class="top">
+            <div>
+                <div class="crumb">RPMS / نظام إدارة وصيانة الطرق والمحاور</div>
+                <h1>@ViewData["Title"]</h1>
+            </div>
+            <div class="top-actions">
+                <button class="ghost menu-btn" type="button" id="menu-btn">القائمة</button>
+                <button class="ghost" type="button" id="search-open">بحث سريع</button>
+                <button class="ghost" type="button" id="theme-btn">المظهر</button>
+                <a class="ghost" asp-controller="Assistant" asp-action="Index">المساعد</a>
+                <span class="who">@User.Identity?.Name · @Labels.Role(Enum.Parse<AppRole>(User.FindFirst(System.Security.Claims.ClaimTypes.Role)!.Value))</span>
+                <form method="post" action="/account/logout">
+                    @Html.AntiForgeryToken()
+                    <button class="ghost" type="submit">خروج</button>
+                </form>
+            </div>
+        </header>
+        <main class="page">
+            @if (TempData["Ok"] is string ok) { <div class="flash ok">@ok</div> }
+            @if (TempData["Err"] is string err) { <div class="flash err">@err</div> }
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<dialog id="search-dialog">
+    <form id="search-form">
+        <label class="field">بحث في العناصر والبلاغات والأوامر
+            <input id="search-q" type="search" placeholder="رمز، اسم، رقم بلاغ..." autocomplete="off" />
+        </label>
+    </form>
+    <div id="search-results"></div>
+</dialog>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

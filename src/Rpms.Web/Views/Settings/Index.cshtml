@@ -1,0 +1,43 @@
+@{
+    var prices = (List<UnitPrice>)ViewBag.Prices;
+    int[] sla = (int[])ViewBag.Sla;
+    decimal[] rates = (decimal[])ViewBag.Rates;
+}
+<form class="card form-grid" method="post" asp-action="Save">
+    <h2 class="span-3">تشغيل الجهة</h2>
+    <label class="field span-2">اسم الجهة<input name="org" value="@ViewBag.Org" /></label>
+    <label class="field">مفتاح الواجهة البرمجية<input name="apiKey" value="@ViewBag.ApiKey" /></label>
+    <label class="field">قدم المسح بالأشهر<input name="stale" type="number" value="@ViewBag.Stale" /></label>
+    <h3 class="span-3">مهل البلاغات بالأيام</h3>
+    <label class="field">حرجة<input name="slaCritical" type="number" value="@sla[0]" /></label>
+    <label class="field">عالية<input name="slaHigh" type="number" value="@sla[1]" /></label>
+    <label class="field">متوسطة<input name="slaMedium" type="number" value="@sla[2]" /></label>
+    <label class="field">منخفضة<input name="slaLow" type="number" value="@sla[3]" /></label>
+    <h3 class="span-3">معدل التدهور السنوي بالنقاط</h3>
+    <label class="field">تصنيف A<input name="rateA" type="number" step="0.1" value="@rates[0]" /></label>
+    <label class="field">تصنيف B<input name="rateB" type="number" step="0.1" value="@rates[1]" /></label>
+    <label class="field">تصنيف C<input name="rateC" type="number" step="0.1" value="@rates[2]" /></label>
+    <label class="field">تصنيف D<input name="rateD" type="number" step="0.1" value="@rates[3]" /></label>
+    <h3 class="span-3">أسعار الوحدة (ريال / م²)</h3>
+    @foreach (var price in prices)
+    {
+        <label class="field">@price.Name
+            <input type="hidden" name="priceId" value="@price.Id" />
+            <input name="price" type="number" step="0.01" value="@price.PricePerM2.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+        </label>
+    }
+    <div class="span-3"><button class="btn-primary">حفظ الإعدادات</button></div>
+</form>
+<section class="card" style="margin-top:14px">
+    <h2>التكامل</h2>
+    <p>الواجهة البرمجية تحت <span class="mono">/api/v1</span> وتقبل جلسة المستخدم أو الترويسة <span class="mono">X-Api-Key</span>.</p>
+    <ul>
+        <li><span class="mono">GET /api/v1/health</span></li>
+        <li><span class="mono">GET /api/v1/elements</span></li>
+        <li><span class="mono">GET /api/v1/elements/{code}</span></li>
+        <li><span class="mono">GET /api/v1/kpis</span></li>
+        <li><span class="mono">GET /api/v1/complaints</span></li>
+        <li><span class="mono">GET /api/v1/workorders</span></li>
+    </ul>
+    <p class="note">لتشغيل SQL Server غيّر Database:Provider إلى SqlServer وعيّن ConnectionStrings:SqlServer. الافتراضي SQLite يُنشأ تلقائياً.</p>
+</section>

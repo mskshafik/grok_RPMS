@@ -1,0 +1,30 @@
+@model List<AppUser>
+<form class="card form-grid" method="post" asp-action="Create" style="margin-bottom:14px">
+    <h3 class="span-3">مستخدم جديد</h3>
+    <label class="field">الاسم<input name="fullName" required /></label>
+    <label class="field">اسم الدخول<input name="userName" required /></label>
+    <label class="field">كلمة المرور<input name="password" type="password" required /></label>
+    <label class="field">الدور<select name="role">@foreach (AppRole role in Enum.GetValues<AppRole>()) { <option value="@role">@Labels.Role(role)</option> }</select></label>
+    <div><button class="btn-primary">إضافة</button></div>
+</form>
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>الاسم</th><th>الدخول</th><th>الدور</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var user in Model)
+        {
+            <tr>
+                <td>@user.FullName</td>
+                <td>@user.UserName</td>
+                <td>@Labels.Role(user.Role)</td>
+                <td>@(user.IsActive ? "نشط" : "موقوف")</td>
+                <td class="row-actions">
+                    <form method="post" asp-action="Toggle"><input type="hidden" name="id" value="@user.Id" /><button class="btn">@(user.IsActive ? "إيقاف" : "تفعيل")</button></form>
+                    <form method="post" asp-action="Reset" class="row-actions"><input type="hidden" name="id" value="@user.Id" /><input name="password" type="password" placeholder="كلمة جديدة" /><button class="btn">تعيين</button></form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<p class="note">إيقاف الحساب أو تغيير كلمة المرور يبدّل ختم الأمان فتُرفض الجلسة القديمة.</p>

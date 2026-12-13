@@ -1,0 +1,33 @@
+@model List<NetworkElement>
+@{
+    var munis = (List<Municipality>)ViewBag.Munis;
+    var cutoff = (DateTime)ViewBag.Cutoff;
+    int months = (int)ViewBag.Months;
+    var stale = Model.Where(e => e.LastSurveyAt == null || e.LastSurveyAt.Value.Date < cutoff).ToList();
+}
+<section class="kpis">
+    <div class="card kpi"><div class="label">عناصر ضمن التصفية</div><div class="value">@Model.Count</div></div>
+    <div class="card kpi"><div class="label">تحتاج مسحاً</div><div class="value">@stale.Count</div><div class="sub">أقدم من @months شهراً</div></div>
+    <div class="card kpi"><div class="label">حديثة</div><div class="value">@(Model.Count - stale.Count)</div></div>
+</section>
+<form class="card filters" method="get">
+    <label class="field">البلدية<select name="m" onchange="this.form.submit()"><option value="">الكل</option>@foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }</select></label>
+</form>
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>العنصر</th><th>البلدية</th><th>آخر مسح</th><th>العمر</th><th>الحالة</th></tr></thead>
+        <tbody>
+        @foreach (var element in Model.OrderBy(e => e.LastSurveyAt))
+        {
+            bool old = element.LastSurveyAt == null || element.LastSurveyAt.Value.Date < cutoff;
+            <tr>
+                <td><a asp-controller="Elements" asp-action="Details" asp-route-id="@element.Id">@element.Code</a><div class="note">@element.Name</div></td>
+                <td>@element.Municipality?.Name</td>
+                <td>@(element.LastSurveyAt is null ? "لا مسح" : Fmt.Date(element.LastSurveyAt.Value))</td>
+                <td>@Labels.Ago(element.LastSurveyAt)</td>
+                <td>@if (old) { <span class="pill bad">ضمن برنامج المسح</span> } else { <span class="pill good">حديث</span> }</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

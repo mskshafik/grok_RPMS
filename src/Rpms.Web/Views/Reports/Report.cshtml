@@ -1,0 +1,40 @@
+@model ReportVm
+@{
+    var munis = (List<Municipality>)ViewBag.Munis;
+    var org = ViewBag.Org as string ?? "";
+}
+<div class="report-head no-print" style="margin-bottom:12px">
+    <form method="get" class="filters" style="flex:1">
+        @if (Model.Key is not ("municipality" or "contracts"))
+        {
+            if (Model.Key == "history")
+            {
+                <label class="field">رمز أو اسم<input name="code" /></label>
+            }
+            else
+            {
+                <label class="field">البلدية<select name="m"><option value="">الكل</option>@foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }</select></label>
+            }
+            <button class="btn">تصفية</button>
+        }
+        <a class="btn" href="?export=true&m=@ViewBag.M">تصدير CSV</a>
+        <button class="btn" type="button" onclick="window.print()">طباعة</button>
+    </form>
+</div>
+<section class="card">
+    <div class="note">@org — تقرير رسمي</div>
+    <h2>@Model.Title</h2>
+    <p>@Model.Question</p>
+    <p class="note">تاريخ الإصدار @Fmt.Date(Clock.Now) · @Model.Rows.Count صفاً</p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>@foreach (var header in Model.Headers) { <th>@header</th> }</tr></thead>
+            <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr>@foreach (var cell in row) { <td>@cell</td> }</tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

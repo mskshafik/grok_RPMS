@@ -1,0 +1,39 @@
+@{
+    var munis = (List<Municipality>)ViewBag.Munis;
+    string color = ViewBag.Color as string ?? "band";
+}
+<form class="filters card" method="get">
+    <label class="field">البلدية
+        <select name="m" onchange="this.form.submit()">
+            <option value="">كل البلديات</option>
+            @foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }
+        </select>
+    </label>
+    <label class="field">التلوين
+        <select name="color" onchange="this.form.submit()">
+            <option value="band" selected="@(color == "band")">حسب الحالة</option>
+            <option value="class" selected="@(color == "class")">حسب التصنيف</option>
+        </select>
+    </label>
+</form>
+<div class="legend card" style="margin-bottom:12px">
+    @if (color == "class") {
+        <span><i class="dot" style="background:#7c3aed"></i>A</span>
+        <span><i class="dot" style="background:#2563eb"></i>B</span>
+        <span><i class="dot" style="background:#0f766e"></i>C</span>
+        <span><i class="dot" style="background:#b45309"></i>D</span>
+    } else {
+        <span><i class="dot" style="background:#16a34a"></i>ممتاز</span>
+        <span><i class="dot" style="background:#2563eb"></i>جيد</span>
+        <span><i class="dot" style="background:#d97706"></i>مقبول</span>
+        <span><i class="dot" style="background:#dc2626"></i>ضعيف</span>
+    }
+    <span class="note">الطبقات تُظهر المقاطع والتقاطعات والمناطق والشوارع. النقر يفتح بطاقة العنصر.</span>
+</div>
+<div id="map" class="map" data-color="@color"></div>
+<script id="map-data" type="application/json">@Html.Raw(ViewBag.Json)</script>
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script>window.initRpmsMap && window.initRpmsMap();</script>
+}

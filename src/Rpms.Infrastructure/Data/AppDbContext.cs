@@ -1,0 +1,76 @@
+using Microsoft.EntityFrameworkCore;
+using Rpms.Domain;
+
+namespace Rpms.Infrastructure.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<Sector> Sectors => Set<Sector>();
+    public DbSet<Municipality> Municipalities => Set<Municipality>();
+    public DbSet<District> Districts => Set<District>();
+    public DbSet<FieldTeam> Teams => Set<FieldTeam>();
+    public DbSet<NetworkElement> Elements => Set<NetworkElement>();
+    public DbSet<Lane> Lanes => Set<Lane>();
+    public DbSet<SampleUnit> Samples => Set<SampleUnit>();
+    public DbSet<Inspection> Inspections => Set<Inspection>();
+    public DbSet<Distress> Distresses => Set<Distress>();
+    public DbSet<SurveyBatch> Batches => Set<SurveyBatch>();
+    public DbSet<SurveyReading> Readings => Set<SurveyReading>();
+    public DbSet<PcrSnapshot> PcrSnapshots => Set<PcrSnapshot>();
+    public DbSet<Contract> Contracts => Set<Contract>();
+    public DbSet<Assignment> Assignments => Set<Assignment>();
+    public DbSet<UnitPrice> UnitPrices => Set<UnitPrice>();
+    public DbSet<AnnualPlan> Plans => Set<AnnualPlan>();
+    public DbSet<MunicipalityBudget> MunicipalityBudgets => Set<MunicipalityBudget>();
+    public DbSet<PlanItem> PlanItems => Set<PlanItem>();
+    public DbSet<PreventiveSchedule> Schedules => Set<PreventiveSchedule>();
+    public DbSet<Complaint> Complaints => Set<Complaint>();
+    public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+    public DbSet<CostLine> CostLines => Set<CostLine>();
+    public DbSet<RoadAsset> Assets => Set<RoadAsset>();
+    public DbSet<AssetCheck> AssetChecks => Set<AssetCheck>();
+    public DbSet<SettingEntry> Settings => Set<SettingEntry>();
+    public DbSet<ActivityEntry> Activities => Set<ActivityEntry>();
+    public DbSet<AiLog> AiLogs => Set<AiLog>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        foreach (var p in b.Model.GetEntityTypes().SelectMany(t => t.GetProperties()))
+        {
+            if (p.ClrType == typeof(decimal) || p.ClrType == typeof(decimal?))
+            {
+                p.SetPrecision(18);
+                p.SetScale(2);
+            }
+        }
+
+        b.Entity<AppUser>().HasIndex(x => x.UserName).IsUnique();
+        b.Entity<NetworkElement>().HasIndex(x => x.Code).IsUnique();
+        b.Entity<NetworkElement>().HasIndex(x => x.MunicipalityId);
+        b.Entity<NetworkElement>().HasIndex(x => x.Kind);
+        b.Entity<SettingEntry>().HasKey(x => x.Key);
+        b.Entity<Complaint>().HasIndex(x => x.Number).IsUnique();
+        b.Entity<WorkOrder>().HasIndex(x => x.Number).IsUnique();
+        b.Entity<Contract>().HasIndex(x => x.Number).IsUnique();
+
+        b.Entity<SurveyBatch>().HasOne(x => x.ImportedBy).WithMany().HasForeignKey(x => x.ImportedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<SurveyBatch>().HasOne(x => x.ApprovedBy).WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Inspection>().HasOne(x => x.Inspector).WithMany().HasForeignKey(x => x.InspectorUserId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<PlanItem>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<PlanItem>().HasOne(x => x.ApprovedBy).WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Distress>().HasOne(x => x.Inspection).WithMany(x => x.Distresses).HasForeignKey(x => x.InspectionId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Lane>().HasOne(x => x.Element).WithMany(x => x.Lanes).HasForeignKey(x => x.ElementId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SampleUnit>().HasOne(x => x.Element).WithMany(x => x.Samples).HasForeignKey(x => x.ElementId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<CostLine>().HasOne(x => x.WorkOrder).WithMany(x => x.Costs).HasForeignKey(x => x.WorkOrderId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SurveyReading>().HasOne(x => x.Batch).WithMany(x => x.Readings).HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<AssetCheck>().HasOne(x => x.Asset).WithMany(x => x.Checks).HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Assignment>().HasOne(x => x.Contract).WithMany(x => x.Assignments).HasForeignKey(x => x.ContractId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PlanItem>().HasOne(x => x.Plan).WithMany(x => x.Items).HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<MunicipalityBudget>().HasOne(x => x.Plan).WithMany(x => x.Budgets).HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Inspection>().HasOne(x => x.Element).WithMany(x => x.Inspections).HasForeignKey(x => x.ElementId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<RoadAsset>().HasOne(x => x.Element).WithMany(x => x.Assets).HasForeignKey(x => x.ElementId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

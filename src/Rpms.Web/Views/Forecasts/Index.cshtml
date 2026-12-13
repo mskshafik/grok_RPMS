@@ -1,0 +1,55 @@
+@model ForecastVm
+<form class="card filters" method="get">
+    <label class="field">السيناريو
+        <select name="scenario" onchange="this.form.submit()">
+            <option value="none" selected="@(Model.Scenario == "none")">بدون تدخل</option>
+            <option value="plan" selected="@(Model.Scenario == "plan")">الخطة المعتمدة</option>
+            <option value="hold" selected="@(Model.Scenario == "hold")">الحفاظ على مستوى الخدمة</option>
+        </select>
+    </label>
+</form>
+<section class="kpis">
+    <div class="card kpi"><div class="label">المتوسط الآن</div><div class="value">@Fmt.N1(Model.AvgNow)</div></div>
+    <div class="card kpi"><div class="label">بعد 10 سنوات — بلا تدخل</div><div class="value">@Fmt.N1(Model.NoneAvg10)</div></div>
+    <div class="card kpi"><div class="label">مع الخطة المعتمدة</div><div class="value">@Fmt.N1(Model.PlanAvg10)</div></div>
+    <div class="card kpi"><div class="label">ميزانية الحفاظ لـ 10 سنوات</div><div class="value" style="font-size:22px">@Fmt.Money(Model.BudgetToHold)</div><div class="sub">حوالي @Fmt.Money(Model.AnnualHold) سنوياً لإبقاء المؤشر عند 70 فأعلى · السيناريو المختار ينتهي عند @Fmt.N1(Model.AvgYear10)</div></div>
+</section>
+<section class="card">
+    <h2>التوزيع المتوقع</h2>
+    @foreach (var year in Model.Years)
+    {
+        int total = Math.Max(1, year.Total);
+        <div class="year-row">
+            <span>@year.Year</span>
+            <div class="bars">
+                <i style="width:@(year.Excellent * 100 / total)%;background:#16a34a"></i>
+                <i style="width:@(year.Good * 100 / total)%;background:#2563eb"></i>
+                <i style="width:@(year.Acceptable * 100 / total)%;background:#d97706"></i>
+                <i style="width:@(year.Poor * 100 / total)%;background:#dc2626"></i>
+            </div>
+            <span>ضعيف @year.Poor</span>
+        </div>
+    }
+</section>
+<section class="card" style="margin-top:14px">
+    <h2>عناصر ستصبح ضعيفة بلا تدخل</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>العنصر</th><th>البلدية</th><th>الآن</th><th>سنة الضعف</th><th>المتوقع</th><th>المعالجة</th><th>التكلفة</th></tr></thead>
+            <tbody>
+            @foreach (var risk in Model.Risks)
+            {
+                <tr>
+                    <td><a asp-controller="Elements" asp-action="Details" asp-route-id="@risk.ElementId">@risk.Code</a><div class="note">@risk.Name</div></td>
+                    <td>@risk.Municipality</td>
+                    <td>@Fmt.N1(risk.UdiNow)</td>
+                    <td>@risk.YearPoor</td>
+                    <td>@Fmt.N1(risk.UdiThen)</td>
+                    <td>@risk.Treatment</td>
+                    <td>@Fmt.Money(risk.Cost)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

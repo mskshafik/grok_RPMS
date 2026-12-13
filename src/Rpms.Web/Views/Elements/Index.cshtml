@@ -1,0 +1,78 @@
+@model List<NetworkElement>
+@{
+    var query = (ElementQuery)ViewBag.Query;
+    var pager = (PagerVm)ViewBag.Pager;
+    var munis = (List<Municipality>)ViewBag.Munis;
+    string Keep(int page)
+    {
+        var parts = new List<string> { "p=" + page };
+        if (!string.IsNullOrWhiteSpace(query.Q)) parts.Add("q=" + Uri.EscapeDataString(query.Q));
+        if (query.M is int m) parts.Add("m=" + m);
+        if (query.S is int s) parts.Add("s=" + s);
+        if (query.K is ElementKind k) parts.Add("k=" + k);
+        if (query.O is OpStatus o) parts.Add("o=" + o);
+        if (query.B is CondBand b) parts.Add("b=" + b);
+        if (query.C is RoadClass c) parts.Add("c=" + c);
+        if (!string.IsNullOrWhiteSpace(query.Age)) parts.Add("age=" + query.Age);
+        if (query.Rec) parts.Add("rec=true");
+        return "?" + string.Join("&", parts);
+    }
+}
+<div class="row-actions no-print" style="margin-bottom:12px">
+    @if (User.CanEngineer()) { <a class="btn-primary" asp-action="Create">عنصر جديد</a> <a class="btn" asp-action="Import">استيراد GIS</a> }
+    <a class="btn" href="/Elements/Export@Keep(1)">تصدير CSV (@pager.Total)</a>
+</div>
+<form class="card filters" method="get">
+    <label class="field">بحث<input name="q" value="@query.Q" placeholder="رمز أو اسم أو حي أو بلدية" /></label>
+    <label class="field">البلدية
+        <select name="m"><option value="">الكل</option>@foreach (var muni in munis) { <option value="@muni.Id" selected="@(query.M == muni.Id)">@muni.Name</option> }</select>
+    </label>
+    <label class="field">التصنيف
+        <select name="c"><option value="">الكل</option>@foreach (RoadClass road in Enum.GetValues<RoadClass>()) { <option value="@road" selected="@(query.C == road)">@road</option> }</select>
+    </label>
+    <label class="field">الحالة
+        <select name="b"><option value="">الكل</option>@foreach (CondBand band in Enum.GetValues<CondBand>()) { <option value="@band" selected="@(query.B == band)">@Labels.Band(band)</option> }</select>
+    </label>
+    <label class="field">عمر الصيانة
+        <select name="age">
+            <option value="any">الكل</option>
+            <option value="y1" selected="@(query.Age == "y1")">خلال آخر سنة</option>
+            <option value="y3" selected="@(query.Age == "y3")">من سنة إلى 3</option>
+            <option value="y5" selected="@(query.Age == "y5")">من 3 إلى 5</option>
+            <option value="old" selected="@(query.Age == "old")">أكثر من 5 سنوات</option>
+            <option value="none" selected="@(query.Age == "none")">بدون سجل</option>
+        </select>
+    </label>
+    <label class="check"><input type="checkbox" name="rec" value="true" checked="@(query.Rec)" /> توصية صيانة فقط</label>
+    <button class="btn-primary" type="submit">تطبيق</button>
+</form>
+<div class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr><th>الرمز / الاسم</th><th>النوع</th><th>البلدية / الحي</th><th>القياس</th><th>الحالة</th><th>آخر صيانة</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var element in Model)
+            {
+                <tr>
+                    <td><a asp-action="Details" asp-route-id="@element.Id"><b>@element.Code</b></a><div class="note">@element.Name</div></td>
+                    <td><span class="pill info">@Labels.Kind(element.Kind)</span> <span class="pill muted">@element.Class</span></td>
+                    <td>@element.Municipality?.Name<div class="note">@element.District?.Name</div></td>
+                    <td>@Fmt.N1(element.LengthKm) كم · @element.LaneCount مسارات<div class="note">@Fmt.N0(element.AreaM2) م²</div></td>
+                    <td><span class="pill @Labels.BandCss(element.Band)">@(element.Udi is null ? "—" : Fmt.N0(element.Udi.Value)) @Labels.Band(element.Band)</span></td>
+                    <td>@Labels.Maintenance(element)@if (!string.IsNullOrEmpty(element.LastContractRef)) { <div class="note">@element.LastContractRef</div> }</td>
+                    <td><a asp-action="Details" asp-route-id="@element.Id">تفاصيل</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="pager">
+        <span>@pager.Total عنصراً · صفحة @pager.Page من @pager.Pages</span>
+        <span>
+            @if (pager.Page > 1) { <a href="@Keep(pager.Page - 1)">السابق</a> }
+            @if (pager.Page < pager.Pages) { <a href="@Keep(pager.Page + 1)">التالي</a> }
+        </span>
+    </div>
+</div>
