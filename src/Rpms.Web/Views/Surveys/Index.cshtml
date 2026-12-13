@@ -1,0 +1,56 @@
+@model List<SurveyBatch>
+@{
+    var counts = ViewBag.Counts as Dictionary<BatchStatus, int> ?? new();
+    int Count(BatchStatus status) => counts.TryGetValue(status, out var n) ? n : 0;
+}
+<section class="kpis">
+    <div class="card kpi"><div class="label">مستوردة</div><div class="value">@Count(BatchStatus.Imported)</div></div>
+    <div class="card kpi"><div class="label">بانتظار المراجعة</div><div class="value">@Count(BatchStatus.InReview)</div></div>
+    <div class="card kpi"><div class="label">متحقق منها</div><div class="value">@Count(BatchStatus.Verified)</div></div>
+    <div class="card kpi"><div class="label">مقبولة / مرفوضة</div><div class="value">@Count(BatchStatus.Accepted) / @Count(BatchStatus.Rejected)</div></div>
+</section>
+<div class="row-actions" style="margin-bottom:12px">
+    <a class="btn" asp-action="Template">قالب CSV</a>
+    <a class="btn" asp-action="Schedule">جدولة المسوحات</a>
+</div>
+@if (User.CanEngineer())
+{
+    <form class="card form-grid" method="post" asp-action="Import" enctype="multipart/form-data" style="margin-bottom:14px">
+        <h3 class="span-3">استيراد دفعة</h3>
+        <label class="field">العنوان<input name="title" /></label>
+        <label class="field">جهة المسح<input name="agency" /></label>
+        <label class="field">الجهاز<input name="deviceName" /></label>
+        <label class="field">تاريخ المعايرة<input type="date" name="calibrationDate" /></label>
+        <label class="field">تاريخ المسح<input type="date" name="surveyDate" value="@Clock.Today.ToString("yyyy-MM-dd")" /></label>
+        <label class="field">الملف<input type="file" name="file" accept=".csv,text/csv" required /></label>
+        <div class="span-3"><button class="btn-primary">استيراد وتشغيل بوابة الجودة</button></div>
+    </form>
+}
+<form class="card filters" method="get">
+    <label class="field">الحالة
+        <select name="status" onchange="this.form.submit()">
+            <option value="">كل الحالات</option>
+            @foreach (BatchStatus status in Enum.GetValues<BatchStatus>()) { <option value="@status" selected="@(ViewBag.Status as BatchStatus? == status)">@Labels.Batch(status)</option> }
+        </select>
+    </label>
+</form>
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>الدفعة</th><th>الجهة</th><th>تاريخ المسح</th><th>القراءات</th><th>الأخطاء</th><th>التنبيهات</th><th>الحالة</th><th>المستورد</th></tr></thead>
+        <tbody>
+        @foreach (var batch in Model)
+        {
+            <tr>
+                <td><a asp-action="Details" asp-route-id="@batch.Id"><b>@batch.Number</b></a><div class="note">@batch.Title</div></td>
+                <td>@batch.Agency<div class="note">@batch.DeviceName</div></td>
+                <td>@Fmt.Date(batch.SurveyDate)</td>
+                <td>@batch.ReadingCount</td>
+                <td>@batch.ErrorCount</td>
+                <td>@batch.WarningCount</td>
+                <td><span class="pill @(batch.Status == BatchStatus.Accepted ? "good" : batch.Status == BatchStatus.Rejected ? "bad" : "info")">@Labels.Batch(batch.Status)</span></td>
+                <td>@batch.ImportedBy?.FullName</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

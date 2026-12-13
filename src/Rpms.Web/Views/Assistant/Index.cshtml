@@ -1,0 +1,57 @@
+@{
+    var history = (List<AiLog>)ViewBag.History;
+    int used = (int)ViewBag.Used;
+}
+<section class="grid-2">
+    <div class="card">
+        <h2>اسأل عن أرقام الشبكة</h2>
+        <p class="note">الأرقام تُحسب في الخادم من البيانات الحية. المساعد يقرأ فقط، ولا يعدّل بيانات، ولا تصله أسماء المبلّغين أو هواتفهم. الحد اليومي @AssistantService.DailyLimit سؤالاً، واستُخدم @used.</p>
+        <div class="suggest">
+            @foreach (var sample in new[] { "ما مساحة الشبكة حالياً؟", "أي بلدية نسبة العناصر الضعيفة فيها أعلى؟", "كم بلاغاً متأخراً الآن؟", "ما حالة R-0005 وآخر صيانة له؟", "ما الميزانية اللازمة للحفاظ على الحالة؟" })
+            {
+                <button type="button" onclick="document.getElementById('ask-text').value=this.innerText">@sample</button>
+            }
+        </div>
+        <form method="post" asp-action="Ask" style="margin-top:12px">
+            <label class="field">سؤالك<textarea id="ask-text" name="question" required>@(TempData["Ask"] as string)</textarea></label>
+            <div class="row-actions" style="margin-top:8px">
+                <button class="btn-primary" type="submit">اسأل</button>
+                <button class="btn" type="button" id="voice-btn">تحدث</button>
+            </div>
+        </form>
+    </div>
+    <div class="card">
+        @if (TempData["Answer"] is string answer)
+        {
+            <h2>الإجابة</h2>
+            <p id="last-answer">@answer</p>
+            <button class="btn" type="button" id="speak-btn">اقرأ الإجابة</button>
+            @if (TempData["Table"] is string table && table.Length > 2)
+            {
+                var parsed = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(table);
+                <div class="table-wrap" style="margin-top:10px"><table><thead><tr>
+                @foreach (var header in parsed.GetProperty("Headers").EnumerateArray()) { <th>@header</th> }
+                </tr></thead><tbody>
+                @foreach (var row in parsed.GetProperty("Rows").EnumerateArray())
+                {
+                    <tr>@foreach (var cell in row.EnumerateArray()) { <td>@cell</td> }</tr>
+                }
+                </tbody></table></div>
+            }
+        }
+        else
+        {
+            <p class="note">ستظهر الإجابة هنا نصاً وجدولاً عند الحاجة، ويمكن قراءتها صوتياً من المتصفح.</p>
+        }
+    </div>
+</section>
+<section class="card" style="margin-top:14px">
+    <h2>آخر الأسئلة</h2>
+    @foreach (var log in history)
+    {
+        <div class="chat">
+            <div class="bubble me">@log.Question</div>
+            <div class="bubble bot">@log.Answer<div class="note">@Fmt.Date(log.At)</div></div>
+        </div>
+    }
+</section>

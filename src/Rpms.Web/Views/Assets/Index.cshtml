@@ -1,0 +1,72 @@
+@model List<RoadAsset>
+@{
+    var munis = (List<Municipality>)ViewBag.Munis;
+    var elements = (List<NetworkElement>)ViewBag.Elements;
+    int total = (int)ViewBag.IntersectionTotal;
+    int covered = (int)ViewBag.IntersectionCovered;
+    var today = Clock.Today;
+}
+<section class="kpis">
+    <div class="card kpi"><div class="label">الأصول</div><div class="value">@Model.Count</div></div>
+    <div class="card kpi"><div class="label">متأخرة الفحص</div><div class="value">@Model.Count(a => a.LastInspectionAt == null || a.LastInspectionAt.Value.Date.AddDays(a.IntervalDays) < today)</div></div>
+    <div class="card kpi"><div class="label">تغطية أصول التقاطعات</div><div class="value">@(total == 0 ? "—" : Fmt.Pct(Math.Round(covered * 100m / total, 1)))</div><div class="sub">@covered من @total تقاطعاً بفحص سارٍ</div></div>
+    <div class="card kpi"><div class="label">بحالة ضعيفة أو تالفة</div><div class="value">@Model.Count(a => a.Condition is AssetState.Poor or AssetState.Failed)</div></div>
+</section>
+<section class="card" style="margin-bottom:14px">
+    <h2>مسح أصول التقاطعات حسب البلدية</h2>
+    @foreach (dynamic row in ViewBag.ByMuni)
+    {
+        <div class="stat-mini"><span>@row.Name</span><span>@row.Covered / @row.Total</span></div>
+    }
+</section>
+<form class="card filters" method="get">
+    <label class="field">بحث<input name="q" value="@ViewBag.Q" /></label>
+    <label class="field">البلدية<select name="m"><option value="">الكل</option>@foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }</select></label>
+    <label class="field">النوع<select name="k"><option value="">الكل</option>@foreach (AssetKind kind in Enum.GetValues<AssetKind>()) { <option value="@kind" selected="@(ViewBag.K as AssetKind? == kind)">@Labels.AssetKindName(kind)</option> }</select></label>
+    <button class="btn-primary">تصفية</button>
+</form>
+@if (User.CanEngineer())
+{
+    <form class="card form-grid" method="post" asp-action="Create" style="margin-bottom:14px">
+        <h3 class="span-3">أصل جديد</h3>
+        <label class="field">العنصر<select name="elementId">@foreach (var element in elements) { <option value="@element.Id">@element.Code — @element.Name</option> }</select></label>
+        <label class="field">النوع<select name="kind">@foreach (AssetKind kind in Enum.GetValues<AssetKind>()) { <option value="@kind">@Labels.AssetKindName(kind)</option> }</select></label>
+        <label class="field">الرمز<input name="code" required /></label>
+        <label class="field">الاسم<input name="name" required /></label>
+        <label class="field">الحالة<select name="condition">@foreach (AssetState state in Enum.GetValues<AssetState>()) { <option value="@state">@Labels.AssetStateName(state)</option> }</select></label>
+        <label class="field">دورية الفحص بالأيام<input name="intervalDays" type="number" value="180" /></label>
+        <div class="span-3"><button class="btn-primary">حفظ</button></div>
+    </form>
+}
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>الرمز</th><th>الأصل</th><th>العنصر</th><th>الحالة</th><th>آخر فحص</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var asset in Model)
+        {
+            bool late = asset.LastInspectionAt == null || asset.LastInspectionAt.Value.Date.AddDays(asset.IntervalDays) < today;
+            <tr>
+                <td>@asset.Code</td>
+                <td>@asset.Name<div class="note">@Labels.AssetKindName(asset.Kind)</div></td>
+                <td><a asp-controller="Elements" asp-action="Details" asp-route-id="@asset.ElementId">@asset.Element?.Code</a></td>
+                <td><span class="pill @(asset.Condition is AssetState.Poor or AssetState.Failed ? "bad" : "good")">@Labels.AssetStateName(asset.Condition)</span></td>
+                <td>@(asset.LastInspectionAt is null ? "لم يُفحص" : Fmt.Date(asset.LastInspectionAt.Value)) @if (late) { <span class="pill bad">متأخر</span> }</td>
+                <td class="row-actions">
+                    @if (User.CanInspect())
+                    {
+                        <form method="post" asp-action="Inspect" class="row-actions">
+                            <input type="hidden" name="id" value="@asset.Id" />
+                            <select name="condition">@foreach (AssetState state in Enum.GetValues<AssetState>()) { <option value="@state">@Labels.AssetStateName(state)</option> }</select>
+                            <button class="btn">تسجيل فحص</button>
+                        </form>
+                    }
+                    @if (User.CanEngineer())
+                    {
+                        <form method="post" asp-action="WorkOrder"><input type="hidden" name="id" value="@asset.Id" /><button class="btn-soft">أمر صيانة</button></form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

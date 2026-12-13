@@ -1,0 +1,29 @@
+@{
+    Layout = "_Auth";
+    ViewData["Title"] = "تسجيل الدخول";
+}
+<div class="hero-auth">
+    <div class="auth-card">
+        <div class="logo" style="margin-bottom:8px">ر</div>
+        <div class="note">RPMS</div>
+        <h1>نظام إدارة وصيانة الطرق والمحاور</h1>
+        <p class="note">منصة الجرد والتقييم والتخطيط والمتابعة. الواجهة عربية بالكامل ومن اليمين إلى اليسار.</p>
+        @if (ViewData["Error"] is string error) { <div class="flash err">@error</div> }
+        <form method="post" action="/account/login">
+            @Html.AntiForgeryToken()
+            <label class="field">اسم المستخدم<input name="userName" autocomplete="username" required /></label>
+            <div style="height:10px"></div>
+            <label class="field">كلمة المرور<input name="password" type="password" autocomplete="current-password" required /></label>
+            <div style="height:14px"></div>
+            <button class="btn-primary" type="submit" style="width:100%">دخول</button>
+        </form>
+        <h3>حسابات التجربة</h3>
+        <table class="accounts">
+            <tr><td>مدير النظام</td><td>admin</td><td>Admin@123</td><td><button type="button" data-user="admin" data-pass="Admin@123">تعبئة</button></td></tr>
+            <tr><td>مدير إدارة</td><td>manager</td><td>Manager@123</td><td><button type="button" data-user="manager" data-pass="Manager@123">تعبئة</button></td></tr>
+            <tr><td>مهندس</td><td>engineer</td><td>Engineer@123</td><td><button type="button" data-user="engineer" data-pass="Engineer@123">تعبئة</button></td></tr>
+            <tr><td>فاحص</td><td>inspector</td><td>Inspector@123</td><td><button type="button" data-user="inspector" data-pass="Inspector@123">تعبئة</button></td></tr>
+            <tr><td>مشاهد</td><td>viewer</td><td>Viewer@123</td><td><button type="button" data-user="viewer" data-pass="Viewer@123">تعبئة</button></td></tr>
+        </table>
+    </div>
+</div>

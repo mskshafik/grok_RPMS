@@ -1,0 +1,35 @@
+@model List<PcrSnapshot>
+@{
+    var munis = (List<Municipality>)ViewBag.Munis;
+}
+<p class="note">يُحسب PCR فقط من قياسات المسح المعتمدة. الدفعات المقبولة: @ViewBag.Accepted. <a asp-controller="Surveys" asp-action="Index">دفعات المسح</a></p>
+<form class="card filters" method="get">
+    <label class="field">البلدية<select name="m" onchange="this.form.submit()"><option value="">الكل</option>@foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }</select></label>
+</form>
+@if (Model.Count == 0)
+{
+    <div class="card"><h2>لم تُحسب مؤشرات بعد</h2><p>يظهر المؤشر بعد اعتماد دفعة مسح سليمة من مستخدم غير الذي استوردها.</p></div>
+}
+else
+{
+    <div class="card table-wrap">
+        <table>
+            <thead><tr><th>العنصر</th><th>PCR</th><th>الركوب</th><th>التشقق</th><th>التخدد</th><th>الإنشائي</th><th>السلامة</th><th>التفسير</th></tr></thead>
+            <tbody>
+            @foreach (var snap in Model)
+            {
+                <tr>
+                    <td><a asp-controller="Elements" asp-action="Details" asp-route-id="@snap.ElementId">@snap.Element?.Code</a></td>
+                    <td><span class="pill @Labels.BandCss(Bands.Of(snap.Pcr))">@Fmt.N1(snap.Pcr)</span></td>
+                    <td>@Fmt.N1(snap.Ride)</td>
+                    <td>@Fmt.N1(snap.Crack)</td>
+                    <td>@Fmt.N1(snap.Rut)</td>
+                    <td>@Fmt.N1(snap.Structural)</td>
+                    <td>@Fmt.N1(snap.Safety)</td>
+                    <td>@snap.Interpretation</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

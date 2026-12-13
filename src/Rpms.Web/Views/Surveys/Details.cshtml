@@ -1,0 +1,35 @@
+@model SurveyBatch
+<p class="note">استوردها @Model.ImportedBy?.FullName في @Fmt.Date(Model.ImportedAt). المعايرة: @(Model.CalibrationDate is null ? "غير محددة" : Fmt.Date(Model.CalibrationDate.Value)).</p>
+@if (!string.IsNullOrWhiteSpace(Model.DecisionNote)) { <div class="flash ok">@Model.DecisionNote</div> }
+@if (User.CanManage() && Model.Status is not (BatchStatus.Accepted or BatchStatus.Rejected))
+{
+    <form class="card form-grid" method="post" asp-action="Decide" style="margin-bottom:14px">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <label class="field span-2">ملاحظة القرار<input name="note" /></label>
+        <div class="row-actions">
+            <button class="btn-primary" name="decision" value="accept">اعتماد</button>
+            <button class="btn-danger" name="decision" value="reject">رفض</button>
+        </div>
+        <p class="note span-3">لا يعتمد الدفعة من استوردها، ولا تُقبل دفعة فيها أخطاء جودة. الاعتماد يحدّث PCR وUDI للعناصر السليمة فقط.</p>
+    </form>
+}
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>العنصر</th><th>IRI</th><th>تشقق %</th><th>تخدد مم</th><th>هبوط</th><th>احتكاك</th><th>النتيجة</th><th>الملاحظات</th></tr></thead>
+        <tbody>
+        @foreach (var reading in Model.Readings)
+        {
+            <tr>
+                <td>@reading.ElementCode</td>
+                <td>@reading.Iri</td>
+                <td>@reading.CrackingPct</td>
+                <td>@reading.RutMm</td>
+                <td>@reading.DeflectionMm</td>
+                <td>@reading.Friction</td>
+                <td>@if (reading.IsValid) { <span class="pill good">سليمة</span> } else { <span class="pill bad">خطأ</span> }</td>
+                <td>@reading.Flags</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

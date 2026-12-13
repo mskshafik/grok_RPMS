@@ -1,0 +1,20 @@
+@{
+    var org = ViewBag.Org as string ?? "";
+}
+<div class="card" style="margin-bottom:14px">
+    <div class="report-head">
+        <div>
+            <div class="note">@org</div>
+            <h2>تقارير الإدارة والرقابة</h2>
+            <p>كل تقرير قابل للتصفية والتصدير والطباعة بترويسة الجهة.</p>
+        </div>
+    </div>
+</div>
+<div class="grid-3">
+    <a class="card" asp-action="Recommendation"><h3>توصية الصيانة</h3><p>ما الذي يجب صيانته أولاً، وبأي معالجة، وبكم؟</p></a>
+    <a class="card" asp-action="ByMunicipality"><h3>الحالة حسب البلدية</h3><p>أي البلديات أسوأ حالاً وأيها أفضل؟</p></a>
+    <a class="card" asp-action="Executed"><h3>الصيانة المنفذة</h3><p>كم نُفذ مساحةً وعدداً وبأي تكلفة؟</p></a>
+    <a class="card" asp-action="History"><h3>السجل التاريخي</h3><p>ما الذي نُفذ على كل عنصر؟</p></a>
+    <a class="card" asp-action="Contracts"><h3>العقود والمقاولون</h3><p>أي العقود نفذت الحصة الأكبر؟</p></a>
+    <a class="card" asp-action="Complaints"><h3>البلاغات</h3><p>كم بلاغاً وصل، وكم أُغلق ضمن المهلة؟</p></a>
+</div>

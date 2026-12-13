@@ -1,0 +1,59 @@
+@model WorkOrder
+@{
+    decimal total = Model.Costs.Sum(c => c.Total);
+    bool open = Model.Status is not (OrderStatus.Completed or OrderStatus.Cancelled);
+}
+<div class="grid-2">
+    <section class="card">
+        <h2>@Model.Title</h2>
+        <div class="stat-mini"><span>العنصر</span><a asp-controller="Elements" asp-action="Details" asp-route-id="@Model.ElementId">@Model.Element?.Code — @Model.Element?.Name</a></div>
+        <div class="stat-mini"><span>المصدر</span><b>@Labels.OrderSourceName(Model.Source)</b></div>
+        <div class="stat-mini"><span>المعالجة</span><b>@Labels.Treat(Model.Treatment)</b></div>
+        <div class="stat-mini"><span>الحالة</span><b>@Labels.OrderStatusName(Model.Status)</b></div>
+        <div class="stat-mini"><span>المقاول</span><b>@(string.IsNullOrWhiteSpace(Model.Contractor) ? "—" : Model.Contractor)</b></div>
+        <div class="stat-mini"><span>المساحة المخططة / المنفذة</span><b>@Fmt.N0(Model.PlannedArea) / @Fmt.N0(Model.ExecutedArea) م²</b></div>
+        <div class="stat-mini"><span>الاستحقاق</span><b>@(Model.DueAt is null ? "—" : Fmt.Date(Model.DueAt.Value))</b></div>
+        <div class="stat-mini"><span>الإكمال</span><b>@(Model.CompletedAt is null ? "—" : Fmt.Date(Model.CompletedAt.Value))</b></div>
+        <div class="progress"><span style="width:@Model.ProgressPct%"></span></div>
+        <p>@Model.Notes</p>
+    </section>
+    <section class="card">
+        <h2>التكلفة @Fmt.Money(total)</h2>
+        <table>
+            <thead><tr><th>النوع</th><th>الوصف</th><th>الكمية</th><th>الإجمالي</th></tr></thead>
+            <tbody>
+            @foreach (var line in Model.Costs)
+            {
+                <tr><td>@Labels.Cost(line.Kind)</td><td>@line.Description</td><td>@line.Quantity @line.Unit</td><td>@Fmt.Money(line.Total)</td></tr>
+            }
+            </tbody>
+        </table>
+        @if (User.CanEngineer() && open)
+        {
+            <form class="form-grid" method="post" asp-action="AddCost" style="margin-top:12px">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <label class="field">النوع<select name="kind">@foreach (CostKind kind in Enum.GetValues<CostKind>()) { <option value="@kind">@Labels.Cost(kind)</option> }</select></label>
+                <label class="field span-2">الوصف<input name="description" required /></label>
+                <label class="field">الكمية<input name="quantity" type="number" step="0.01" required /></label>
+                <label class="field">الوحدة<input name="unit" /></label>
+                <label class="field">سعر الوحدة<input name="unitCost" type="number" step="0.01" required /></label>
+                <div><button class="btn">إضافة بند</button></div>
+            </form>
+            <form method="post" asp-action="Progress" class="form-grid" style="margin-top:12px">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <label class="field">نسبة الإنجاز<input name="progressPct" type="number" min="0" max="99" value="@Model.ProgressPct" /></label>
+                <label class="field">المساحة المنفذة<input name="executedArea" type="number" step="1" value="@Model.ExecutedArea" /></label>
+                <div><button class="btn">تحديث</button></div>
+            </form>
+            <form method="post" asp-action="Complete" style="margin-top:12px">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <label class="field">المساحة النهائية<input name="executedArea" type="number" step="1" value="@(Model.ExecutedArea == 0 ? Model.PlannedArea : Model.ExecutedArea)" /></label>
+                <button class="btn-primary">إكمال الأمر وتحديث العنصر</button>
+            </form>
+        }
+        @if (User.CanManage() && open)
+        {
+            <form method="post" asp-action="Cancel" style="margin-top:8px"><input type="hidden" name="id" value="@Model.Id" /><button class="btn-danger">إلغاء الأمر</button></form>
+        }
+    </section>
+</div>

@@ -1,0 +1,75 @@
+@model List<Complaint>
+@{
+    var all = (List<Complaint>)ViewBag.All;
+    var teams = (List<FieldTeam>)ViewBag.Teams;
+    var elements = (List<NetworkElement>)ViewBag.Elements;
+    var today = Clock.Today;
+    bool Late(Complaint c) => c.Status != TicketStatus.Closed && c.CreatedAt.Date.AddDays(c.SlaDays) < today;
+    var responded = all.Where(c => c.RespondedAt != null).ToList();
+    var closed = all.Where(c => c.ClosedAt != null).ToList();
+    string Avg(IEnumerable<Complaint> rows, Func<Complaint, double> hours)
+    {
+        var list = rows.ToList();
+        if (list.Count == 0) return "—";
+        return Math.Round(list.Average(hours) / 24.0, 1).ToString("0.0") + " يوماً";
+    }
+}
+<section class="kpis">
+    <div class="card kpi"><div class="label">المفتوحة</div><div class="value">@all.Count(c => c.Status != TicketStatus.Closed)</div></div>
+    <div class="card kpi bad"><div class="label">تجاوزت المهلة</div><div class="value">@all.Count(Late)</div></div>
+    <div class="card kpi"><div class="label">متوسط زمن الاستجابة</div><div class="value" style="font-size:22px">@Avg(responded, c => (c.RespondedAt!.Value - c.CreatedAt).TotalHours)</div></div>
+    <div class="card kpi"><div class="label">متوسط زمن الإغلاق</div><div class="value" style="font-size:22px">@Avg(closed, c => (c.ClosedAt!.Value - c.CreatedAt).TotalHours)</div></div>
+</section>
+<div class="row-actions" style="margin-bottom:12px"><a class="btn" asp-action="Export">تصدير CSV</a></div>
+@if (User.CanEngineer())
+{
+    <details class="card" style="margin-bottom:14px">
+        <summary>بلاغ جديد</summary>
+        <form class="form-grid" method="post" asp-action="Create" style="margin-top:12px">
+            <label class="field span-2">العنوان<input name="title" required /></label>
+            <label class="field">العنصر<select name="elementId">@foreach (var element in elements) { <option value="@element.Id">@element.Code</option> }</select></label>
+            <label class="field">النوع<select name="kind">@foreach (TicketKind kind in Enum.GetValues<TicketKind>()) { <option value="@kind">@Labels.TicketKindName(kind)</option> }</select></label>
+            <label class="field">الأولوية<select name="priority">@foreach (TicketPriority priority in Enum.GetValues<TicketPriority>()) { <option value="@priority">@Labels.Priority(priority)</option> }</select></label>
+            <label class="field">الفريق<select name="teamId"><option value="">—</option>@foreach (var team in teams) { <option value="@team.Id">@team.Name</option> }</select></label>
+            <label class="field">اسم المبلّغ<input name="reporterName" /></label>
+            <label class="field">الهاتف<input name="reporterPhone" /></label>
+            <label class="field span-3">الوصف<textarea name="description"></textarea></label>
+            <div><button class="btn-primary">تسجيل</button></div>
+        </form>
+        <p class="note">اسم المبلّغ وهاتفه يبقيان في السجل ولا يُرسلان إلى المساعد الذكي.</p>
+    </details>
+}
+<form class="card filters" method="get">
+    <label class="field">بحث<input name="q" value="@ViewBag.Q" /></label>
+    <label class="field">الحالة<select name="status"><option value="">الكل</option>@foreach (TicketStatus status in Enum.GetValues<TicketStatus>()) { <option value="@status" selected="@(ViewBag.Status as TicketStatus? == status)">@Labels.TicketStatusName(status)</option> }</select></label>
+    <label class="field">الأولوية<select name="priority"><option value="">الكل</option>@foreach (TicketPriority priority in Enum.GetValues<TicketPriority>()) { <option value="@priority" selected="@(ViewBag.Priority as TicketPriority? == priority)">@Labels.Priority(priority)</option> }</select></label>
+    <label class="field">الفريق<select name="teamId"><option value="">الكل</option>@foreach (var team in teams) { <option value="@team.Id" selected="@(ViewBag.TeamId as int? == team.Id)">@team.Name</option> }</select></label>
+    <button class="btn-primary">تصفية</button>
+</form>
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>البلاغ</th><th>الطريق</th><th>النوع</th><th>الأولوية</th><th>الحالة</th><th>المهلة</th><th>الفريق</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var complaint in Model)
+        {
+            <tr>
+                <td><b>@complaint.Number</b><div>@complaint.Title</div><div class="note">@Fmt.Date(complaint.CreatedAt)</div></td>
+                <td><a asp-controller="Elements" asp-action="Details" asp-route-id="@complaint.ElementId">@complaint.Element?.Code</a></td>
+                <td>@Labels.TicketKindName(complaint.Kind)</td>
+                <td><span class="pill @(complaint.Priority == TicketPriority.Critical ? "bad" : "muted")">@Labels.Priority(complaint.Priority)</span></td>
+                <td>@Labels.TicketStatusName(complaint.Status)</td>
+                <td>@complaint.SlaDays يوماً @if (Late(complaint)) { <span class="pill bad">تجاوز</span> }</td>
+                <td>@complaint.Team?.Name</td>
+                <td class="row-actions">
+                    @if (User.CanEngineer() && complaint.Status != TicketStatus.Closed)
+                    {
+                        <form method="post" asp-action="Respond"><input type="hidden" name="id" value="@complaint.Id" /><button class="btn">استجابة</button></form>
+                        <form method="post" asp-action="ToOrder"><input type="hidden" name="id" value="@complaint.Id" /><button class="btn-soft">إلى أمر</button></form>
+                        <form method="post" asp-action="Close"><input type="hidden" name="id" value="@complaint.Id" /><button class="btn">إغلاق</button></form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

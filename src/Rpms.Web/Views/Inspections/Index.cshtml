@@ -1,0 +1,24 @@
+@model List<Inspection>
+<form class="card filters" method="get">
+    <label class="field">بحث بالعنصر أو العينة<input name="q" value="@ViewBag.Q" /></label>
+    <button class="btn-primary">بحث</button>
+    <a class="btn" asp-action="Calculator">حاسبة PCI</a>
+</form>
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>التاريخ</th><th>العنصر</th><th>العينة</th><th>المساحة</th><th>PCI</th><th>الفاحص</th></tr></thead>
+        <tbody>
+        @foreach (var inspection in Model)
+        {
+            <tr>
+                <td>@Fmt.Date(inspection.InspectedAt)</td>
+                <td><a asp-controller="Elements" asp-action="Details" asp-route-id="@inspection.ElementId">@inspection.Element?.Code</a><div class="note">@inspection.Element?.Name</div></td>
+                <td>@(string.IsNullOrEmpty(inspection.SampleCode) ? "—" : inspection.SampleCode)</td>
+                <td>@Fmt.N0(inspection.SampleAreaM2)</td>
+                <td><span class="pill @Labels.BandCss(inspection.Band)">@Fmt.N1(inspection.Pci) @Labels.Band(inspection.Band)</span></td>
+                <td>@inspection.Inspector?.FullName</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

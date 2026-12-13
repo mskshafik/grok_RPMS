@@ -1,0 +1,56 @@
+@model List<WorkOrder>
+@{
+    var all = (List<WorkOrder>)ViewBag.All;
+    var elements = (List<NetworkElement>)ViewBag.Elements;
+    var contracts = (List<Contract>)ViewBag.Contracts;
+    decimal CostOf(WorkOrder order) => order.Costs.Sum(c => c.Total);
+}
+<section class="kpis">
+    <div class="card kpi"><div class="label">الأوامر</div><div class="value">@all.Count</div></div>
+    <div class="card kpi"><div class="label">قيد التنفيذ</div><div class="value">@all.Count(o => o.Status == OrderStatus.InProgress)</div></div>
+    <div class="card kpi"><div class="label">مكتملة</div><div class="value">@all.Count(o => o.Status == OrderStatus.Completed)</div></div>
+    <div class="card kpi"><div class="label">تكلفة المسجّل</div><div class="value" style="font-size:22px">@Fmt.Money(all.Sum(CostOf))</div></div>
+</section>
+<div class="row-actions" style="margin-bottom:12px"><a class="btn" asp-action="Export">تصدير CSV</a></div>
+@if (User.CanEngineer())
+{
+    <details class="card" style="margin-bottom:14px">
+        <summary>أمر مباشر</summary>
+        <form class="form-grid" method="post" asp-action="Create" style="margin-top:12px">
+            <label class="field span-2">العنوان<input name="title" required /></label>
+            <label class="field">العنصر<select name="elementId">@foreach (var element in elements) { <option value="@element.Id">@element.Code</option> }</select></label>
+            <label class="field">المعالجة<select name="treatment">@foreach (TreatKind treat in Enum.GetValues<TreatKind>()) { if (treat == TreatKind.Monitor) continue; <option value="@treat">@Labels.Treat(treat)</option> }</select></label>
+            <label class="field">المساحة المخططة<input name="plannedArea" type="number" step="1" /></label>
+            <label class="field">العقد<select name="contractId"><option value="">—</option>@foreach (var contract in contracts) { <option value="@contract.Id">@contract.Number</option> }</select></label>
+            <label class="field">الاستحقاق<input type="date" name="dueAt" /></label>
+            <label class="field span-3">ملاحظات<textarea name="notes"></textarea></label>
+            <div><button class="btn-primary">إنشاء</button></div>
+        </form>
+    </details>
+}
+<form class="card filters" method="get">
+    <label class="field">بحث<input name="q" value="@ViewBag.Q" /></label>
+    <label class="field">الحالة<select name="status"><option value="">الكل</option>@foreach (OrderStatus status in Enum.GetValues<OrderStatus>()) { <option value="@status" selected="@(ViewBag.Status as OrderStatus? == status)">@Labels.OrderStatusName(status)</option> }</select></label>
+    <button class="btn-primary">تصفية</button>
+</form>
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>الأمر</th><th>العنصر</th><th>المصدر</th><th>المعالجة</th><th>الحالة</th><th>الإنجاز</th><th>التكلفة</th><th>المقاول</th></tr></thead>
+        <tbody>
+        @foreach (var order in Model)
+        {
+            bool late = (order.Status == OrderStatus.Draft || order.Status == OrderStatus.InProgress) && order.DueAt != null && order.DueAt.Value.Date < Clock.Today;
+            <tr>
+                <td><a asp-action="Details" asp-route-id="@order.Id"><b>@order.Number</b></a><div>@order.Title</div></td>
+                <td>@order.Element?.Code</td>
+                <td>@Labels.OrderSourceName(order.Source)</td>
+                <td>@Labels.Treat(order.Treatment)</td>
+                <td>@Labels.OrderStatusName(order.Status) @if (late) { <span class="pill bad">متأخر</span> }</td>
+                <td style="min-width:90px"><div class="progress"><span style="width:@order.ProgressPct%"></span></div>@order.ProgressPct%</td>
+                <td>@Fmt.Money(CostOf(order))</td>
+                <td>@order.Contractor</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

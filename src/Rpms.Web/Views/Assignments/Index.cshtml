@@ -1,0 +1,37 @@
+@model List<Assignment>
+@{
+    var contracts = (List<Contract>)ViewBag.Contracts;
+    var elements = (List<NetworkElement>)ViewBag.Elements;
+    var today = Clock.Today;
+}
+@if (User.CanManage())
+{
+    <form class="card form-grid" method="post" asp-action="Create" style="margin-bottom:14px">
+        <h3 class="span-3">تعميد عنصر على مقاول</h3>
+        <label class="field">العقد<select name="contractId">@foreach (var contract in contracts) { <option value="@contract.Id">@contract.Number — @contract.Contractor</option> }</select></label>
+        <label class="field span-2">العنصر<select name="elementId">@foreach (var element in elements) { <option value="@element.Id">@element.Code — @element.Name</option> }</select></label>
+        <label class="field">من<input type="date" name="startDate" value="@Clock.Today.ToString("yyyy-MM-dd")" /></label>
+        <label class="field">إلى<input type="date" name="endDate" value="@Clock.Today.AddMonths(6).ToString("yyyy-MM-dd")" /></label>
+        <label class="field">ملاحظة<input name="notes" /></label>
+        <div><button class="btn-primary">تعميد</button></div>
+    </form>
+}
+<div class="card table-wrap">
+    <table>
+        <thead><tr><th>العنصر</th><th>البلدية</th><th>العقد</th><th>المقاول</th><th>النهاية</th><th>التنبيه</th></tr></thead>
+        <tbody>
+        @foreach (var row in Model)
+        {
+            bool soon = row.EndDate.Date <= today.AddDays(30);
+            <tr>
+                <td><a asp-controller="Elements" asp-action="Details" asp-route-id="@row.ElementId">@row.Element?.Code</a><div class="note">@row.Element?.Name</div></td>
+                <td>@row.Element?.Municipality?.Name</td>
+                <td>@row.Contract?.Number</td>
+                <td>@row.Contract?.Contractor</td>
+                <td>@Fmt.Date(row.EndDate)</td>
+                <td>@if (soon) { <span class="pill bad">@(row.EndDate.Date < today ? "منتهٍ" : "ينتهي قريباً")</span> } else { <span class="pill good">سارٍ</span> }</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

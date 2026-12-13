@@ -1,0 +1,10 @@
+<div class="card">
+    <h2>استيراد جرد الشبكة من GIS</h2>
+    <p class="note">ملف CSV بالأعمدة: code, name, kind, municipality, district, class, lengthKm, widthM, lanes, lat, lng. النوع: مقطع أو تقاطع أو منطقة أو شارع. البلدية تُطابق بالاسم.</p>
+    <p><a asp-action="Template">تنزيل القالب</a></p>
+    <form method="post" enctype="multipart/form-data" asp-action="Import">
+        <label class="field">الملف<input type="file" name="file" accept=".csv,text/csv" required /></label>
+        <div style="height:12px"></div>
+        <button class="btn-primary" type="submit">استيراد</button>
+    </form>
+</div>

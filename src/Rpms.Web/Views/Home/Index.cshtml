@@ -1,0 +1,164 @@
+@model DashboardVm
+@{
+    var munis = (List<Municipality>)ViewBag.Munis;
+    var sectors = (List<Sector>)ViewBag.Sectors;
+    var circ = 263.89;
+    double offset = 0;
+}
+<form class="card filters" method="get">
+    <label class="field">البلدية
+        <select name="m">
+            <option value="">كل البلديات</option>
+            @foreach (var muni in munis) { <option value="@muni.Id" selected="@(ViewBag.M as int? == muni.Id)">@muni.Name</option> }
+        </select>
+    </label>
+    <label class="field">القطاع
+        <select name="s">
+            <option value="">كل القطاعات</option>
+            @foreach (var sector in sectors) { <option value="@sector.Id" selected="@(ViewBag.S as int? == sector.Id)">@sector.Name</option> }
+        </select>
+    </label>
+    <label class="field">النوع
+        <select name="k">
+            <option value="">كل الأنواع</option>
+            @foreach (ElementKind kind in Enum.GetValues<ElementKind>()) {
+                <option value="@kind" selected="@(ViewBag.K as ElementKind? == kind)">@Labels.Kind(kind)</option>
+            }
+        </select>
+    </label>
+    <label class="field">التشغيل
+        <select name="o">
+            <option value="">كل الحالات</option>
+            @foreach (OpStatus status in Enum.GetValues<OpStatus>()) {
+                <option value="@status" selected="@(ViewBag.O as OpStatus? == status)">@Labels.Op(status)</option>
+            }
+        </select>
+    </label>
+    <button class="btn-primary" type="submit">تصفية</button>
+</form>
+<div class="pulse">@Model.Pulse</div>
+<section class="kpis">
+    <a class="card kpi" asp-controller="Elements" asp-action="Index">
+        <div class="label">عناصر الشبكة</div>
+        <div class="value">@Fmt.N0(Model.Elements)</div>
+        <div class="sub">@Model.Sections مقطعاً · @Model.Intersections تقاطعاً · @Model.Regions منطقة · @Model.Locals شارعاً · @Fmt.N1(Model.LengthKm) كم</div>
+    </a>
+    <a class="card kpi" asp-controller="Elements" asp-action="Index">
+        <div class="label">متوسط مؤشر الحالة</div>
+        <div class="value">@(Model.AvgUdi is null ? "—" : Fmt.N1(Model.AvgUdi.Value))</div>
+        <div class="sub">مرجّح بالمساحة · @Model.Assessed عنصراً مقيّماً · من @(Model.MinUdi is null ? "—" : Fmt.N0(Model.MinUdi.Value)) إلى @(Model.MaxUdi is null ? "—" : Fmt.N0(Model.MaxUdi.Value))</div>
+    </a>
+    <a class="card kpi" asp-controller="Plans" asp-action="Index">
+        <div class="label">الالتزام بالصيانة</div>
+        <div class="value">@Fmt.Pct(Model.Compliance)</div>
+        <div class="sub">نُفّذ @Model.ComplianceDone من @Model.ComplianceDue عنصراً مستحقاً هذا العام</div>
+    </a>
+    <a class="card kpi bad" asp-controller="Elements" asp-action="Index" asp-route-b="Poor">
+        <div class="label">عناصر ضعيفة</div>
+        <div class="value">@Fmt.N0(Model.Poor)</div>
+        <div class="sub">@Fmt.Pct(Model.PoorPct) من المقيّم · يُوصى بالصيانة</div>
+    </a>
+</section>
+<section class="kpis">
+    <a class="card kpi" asp-controller="Complaints" asp-action="Index"><div class="label">بلاغات مفتوحة</div><div class="value">@Model.OpenComplaints</div><div class="sub">@Model.OverdueComplaints تجاوزت المهلة</div></a>
+    <a class="card kpi" asp-controller="WorkOrders" asp-action="Index"><div class="label">أوامر مفتوحة</div><div class="value">@Model.OpenOrders</div><div class="sub">@Model.OverdueOrders متأخرة</div></a>
+    <a class="card kpi" asp-controller="Preventive" asp-action="Index"><div class="label">صيانة وقائية مستحقة</div><div class="value">@Model.PreventiveDue</div><div class="sub">@Model.PreventiveSoon خلال 30 يوماً</div></a>
+    <a class="card kpi" asp-controller="Inspections" asp-action="Index"><div class="label">فحوصات آخر 7 أيام</div><div class="value">@Model.Inspections7</div><div class="sub">حداثة المسح @Fmt.Pct(Model.SurveyFreshPct) خلال @Model.StaleMonths شهراً</div></a>
+</section>
+<div class="grid-2">
+    <section class="card">
+        <h2>توزيع الحالة</h2>
+        <div class="donut-wrap">
+            <div class="donut-box">
+                <svg class="donut" viewBox="0 0 120 120">
+                    <circle class="donut-track" cx="60" cy="60" r="42" />
+                    @foreach (var slice in Model.Bands)
+                    {
+                        var len = (double)slice.Pct / 100.0 * circ;
+                        <circle class="donut-seg" cx="60" cy="60" r="42" stroke="@slice.Color"
+                                stroke-dasharray="@len.ToString(System.Globalization.CultureInfo.InvariantCulture) @circ.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                stroke-dashoffset="@((-offset).ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+                        offset += len;
+                    }
+                </svg>
+                <div class="donut-center"><div><b>@Model.Assessed</b><div class="note">مقيّم</div></div></div>
+            </div>
+            <div>
+                @foreach (var slice in Model.Bands)
+                {
+                    <div class="stat-mini">
+                        <span><i class="dot" style="background:@slice.Color"></i>@slice.Name</span>
+                        <span>@slice.Count · @Fmt.Pct(slice.Pct)</span>
+                        <a asp-controller="Elements" asp-action="Index" asp-route-b="@slice.Band">عرض</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+    <section class="card">
+        <h2>تنبيهات المتابعة (@Model.Alerts.Count)</h2>
+        @if (Model.Alerts.Count == 0) { <p class="note">لا تنبيهات ضمن التصفية الحالية.</p> }
+        @foreach (var alert in Model.Alerts)
+        {
+            <a class="alert @alert.Level" href="@alert.Url">
+                <div class="lvl">@alert.Title</div>
+                <div>@alert.Body</div>
+                <div class="note">@alert.Meta</div>
+            </a>
+        }
+    </section>
+</div>
+<div class="grid-2" style="margin-top:14px">
+    <section class="card">
+        <h2>الحالة حسب البلدية</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>البلدية</th><th>العناصر</th><th>المتوسط</th><th>التوزيع</th><th>ضعيف</th></tr></thead>
+                <tbody>
+                @foreach (var row in Model.Municipalities)
+                {
+                    var total = Math.Max(1, row.Assessed);
+                    <tr>
+                        <td><a asp-controller="Elements" asp-action="Index" asp-route-m="@row.Id">@row.Name</a></td>
+                        <td>@row.Count</td>
+                        <td>@(row.Avg is null ? "—" : Fmt.N0(row.Avg.Value))</td>
+                        <td>
+                            <div class="bars" title="ممتاز @row.Excellent / جيد @row.Good / مقبول @row.Acceptable / ضعيف @row.Poor">
+                                <i style="width:@(row.Excellent * 100 / total)%;background:#16a34a"></i>
+                                <i style="width:@(row.Good * 100 / total)%;background:#2563eb"></i>
+                                <i style="width:@(row.Acceptable * 100 / total)%;background:#d97706"></i>
+                                <i style="width:@(row.Poor * 100 / total)%;background:#dc2626"></i>
+                            </div>
+                        </td>
+                        <td>@row.Poor</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <div>
+        <section class="card">
+            <h2>حسب القطاع</h2>
+            @foreach (var sector in Model.Sectors)
+            {
+                <div class="stat-mini"><span>@sector.Name</span><b>@(sector.Avg is null ? "—" : Fmt.N1(sector.Avg.Value))</b><span class="note">@sector.Count عنصراً</span></div>
+            }
+        </section>
+        <section class="card" style="margin-top:14px">
+            <h2>حسب النوع</h2>
+            @foreach (var kind in Model.Kinds)
+            {
+                <div class="stat-mini"><span>@kind.Name</span><b>@(kind.Avg is null ? "—" : Fmt.N1(kind.Avg.Value))</b><span class="note">@kind.Count · @kind.Unit</span></div>
+            }
+        </section>
+        <section class="card" style="margin-top:14px">
+            <h2>ملخص خطة @Model.Plan.Year</h2>
+            <div class="stat-mini"><span>الميزانية</span><b>@Fmt.Money(Model.Plan.Budget)</b></div>
+            <div class="stat-mini"><span>المعتمد</span><b>@Fmt.Money(Model.Plan.Approved)</b></div>
+            <div class="stat-mini"><span>المقترح</span><b>@Fmt.Money(Model.Plan.Proposed)</b></div>
+            <div class="stat-mini"><span>المنفّذ من المعتمد</span><b>@Fmt.Pct(Model.Plan.Ratio)</b></div>
+            <a asp-controller="Plans" asp-action="Index">فتح الخطة</a>
+        </section>
+    </div>
+</div>
