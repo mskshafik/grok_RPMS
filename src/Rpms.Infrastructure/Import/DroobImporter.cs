@@ -8,6 +8,11 @@ namespace Rpms.Infrastructure.Import;
 public sealed class DroobImportResult
 {
     public bool Imported { get; init; }
+    /// <summary>
+    /// True when the stamp was stale but Elements already had rows, so nothing was deleted.
+    /// Production startup leaves this path on. A full replace is <see cref="DroobImporter.Apply"/> with replaceExisting: true.
+    /// </summary>
+    public bool PreservedOperationalData { get; init; }
     public int Elements { get; init; }
     public int Municipalities { get; init; }
     public int Districts { get; init; }
@@ -22,9 +27,12 @@ public sealed class DroobImportResult
 }
 
 /// <summary>
-/// Replaces demo network rows with the Droob operational export.
+/// Loads the Droob operational export when the catalog stamp is not current.
 /// NetworkElement.Code keeps the source code so a later boundary file joins on it.
 /// Notes keep eid=&lt;source ElementId&gt; and parent=&lt;region code&gt;.
+/// ClearOperational runs only for an empty Elements table, or when replaceExisting is true.
+/// A stamp change on a database that already has network rows does not delete work orders,
+/// inspections, complaints, or the network.
 /// </summary>
 public static class DroobImporter
 {
@@ -49,11 +57,18 @@ public static class DroobImporter
     public static bool IsCurrent(AppDbContext db) =>
         db.Settings.AsNoTracking().Any(s => s.Key == StampKey && s.Value == StampValue);
 
-    public static DroobImportResult Apply(AppDbContext db)
+    /// <param name="replaceExisting">
+    /// When false (startup), a database that already contains network elements is left untouched,
+    /// including its work orders, inspections, and complaints. Pass true only to wipe and reload the catalog.
+    /// </param>
+    public static DroobImportResult Apply(AppDbContext db, bool replaceExisting = false)
     {
         ArgumentNullException.ThrowIfNull(db);
         db.Database.SetCommandTimeout(180);
         if (IsCurrent(db)) return new DroobImportResult { Imported = false };
+        // Do this before reading the catalog. A stale stamp must not parse or replace a live network.
+        if (!replaceExisting && db.Elements.Any())
+            return new DroobImportResult { Imported = false, PreservedOperationalData = true };
 
         var elements = DroobCatalog.Elements();
         var contracts = DroobCatalog.Contracts();
@@ -61,11 +76,17 @@ public static class DroobImporter
         var bounds = DroobBoundaries.Current;
         var strategy = db.Database.CreateExecutionStrategy();
         DroobImportResult? result = null;
-        strategy.Execute(() => result = Write(db, elements, contracts, plans, bounds));
+        strategy.Execute(() => result = Write(db, elements, contracts, plans, bounds, replaceExisting));
         return result ?? new DroobImportResult { Imported = false };
     }
 
-    static DroobImportResult Write(AppDbContext db, List<ElementRow> elements, List<ContractRow> contracts, List<PlanRow> plans, BoundaryPack bounds)
+    static DroobImportResult Write(
+        AppDbContext db,
+        List<ElementRow> elements,
+        List<ContractRow> contracts,
+        List<PlanRow> plans,
+        BoundaryPack bounds,
+        bool replaceExisting)
     {
         using var tx = db.Database.BeginTransaction();
         db.ChangeTracker.Clear();
@@ -73,6 +94,14 @@ public static class DroobImporter
         {
             tx.Commit();
             return new DroobImportResult { Imported = false };
+        }
+
+        // Stamp drift on a live database must not call ClearOperational.
+        // An empty catalog (first boot) still imports. Operators opt in to a destructive reload.
+        if (!replaceExisting && db.Elements.Any())
+        {
+            tx.Commit();
+            return new DroobImportResult { Imported = false, PreservedOperationalData = true };
         }
 
         int userId = db.Users.Where(u => u.UserName == "admin").Select(u => u.Id).FirstOrDefault();
@@ -333,6 +362,10 @@ public static class DroobImporter
         }
     }
 
+    /// <summary>
+    /// Deletes the network and every operational row that hangs off it.
+    /// Callers must already have decided this is an empty catalog or an explicit replace.
+    /// </summary>
     static void ClearOperational(AppDbContext db)
     {
         db.CostLines.ExecuteDelete();

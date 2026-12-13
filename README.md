@@ -19,9 +19,9 @@ Open `http://localhost:5080`.
 
 ثم افتح `http://localhost:5080`.
 
-SQLite is the default. On startup the app creates the database, keeps the five login accounts, and imports the Droob operational catalog (network elements, municipalities, districts, contracts, the maintenance plan, and WGS84 geometries). The import is idempotent: restarting does not duplicate rows and does not reset passwords. `NetworkElement.Code` is the GIS join key. `NetworkElement.GeoJson` stores a GeoJSON Feature in EPSG:4326 (`[longitude, latitude]`). The source file geodatabase was UTM zone 38N (`EPSG:32638`).
+SQLite is the default. On startup the app creates the database, keeps the five login accounts, and imports the Droob operational catalog (network elements, municipalities, districts, contracts, the maintenance plan, and WGS84 geometries) only when `Elements` is empty. The import is idempotent: restarting does not duplicate rows and does not reset passwords. If the catalog stamp changes and the database already has network rows, startup does **not** delete work orders, inspections, complaints, or the network. A destructive reload is `DroobImporter.Apply(db, replaceExisting: true)` only. `NetworkElement.Code` is the GIS join key. `NetworkElement.GeoJson` stores a GeoJSON Feature in EPSG:4326 (`[longitude, latitude]`). The source file geodatabase was UTM zone 38N (`EPSG:32638`).
 
-قاعدة البيانات الافتراضية SQLite في `src/Rpms.Web/rpms.db`. عند التشغيل تُحفظ حسابات الدخول ويُستورد كتالوج دروب التشغيلي مع الحدود الجغرافية بنظام WGS84. إعادة التشغيل لا تكرر الصفوف ولا تغيّر كلمات المرور. مفتاح الربط الجغرافي هو `NetworkElement.Code`.
+قاعدة البيانات الافتراضية SQLite في `src/Rpms.Web/rpms.db`. عند التشغيل تُحفظ حسابات الدخول ويُستورد كتالوج دروب التشغيلي مع الحدود الجغرافية بنظام WGS84 فقط إذا كان جدول العناصر فارغاً. إعادة التشغيل لا تكرر الصفوف ولا تغيّر كلمات المرور. تغيّر ختم الكتالوج على قاعدة فيها عناصر لا يحذف أوامر الصيانة ولا الفحوصات ولا البلاغات ولا الشبكة. الاستبدال الكامل يكون باستدعاء `DroobImporter.Apply(db, replaceExisting: true)` فقط. مفتاح الربط الجغرافي هو `NetworkElement.Code`.
 
 Delete `src/Rpms.Web/rpms.db` and start again to reload the catalog into a fresh local file.
 

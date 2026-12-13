@@ -31,7 +31,7 @@ public class DroobImportTests
             db.SaveChanges();
             SeedDemoGraph(db, admin.Id);
 
-            var first = DroobImporter.Apply(db);
+            var first = DroobImporter.Apply(db, replaceExisting: true);
             Assert.True(first.Imported);
             Assert.Equal(22633, first.Elements);
             Assert.Equal(16, first.Municipalities);
@@ -121,6 +121,74 @@ public class DroobImportTests
             Assert.Equal(1, db.Activities.Count(a => a.EntityId == DroobImporter.StampValue));
             Assert.Equal(3042, db.Elements.Count(e => e.Kind == ElementKind.Region && e.GeoJson.Contains("Polygon")));
             Assert.Equal(600, db.Elements.Count(e => e.GeoJson.Contains("LineString")));
+
+            db.WorkOrders.Add(new WorkOrder { Number = "WO-LIVE", Title = "أمر حي", ElementId = regionId, CreatedAt = new DateTime(2026, 6, 1), CreatedByUserId = admin.Id });
+            db.Inspections.Add(new Inspection { ElementId = regionId, Pci = 80, Band = CondBand.Good, InspectedAt = new DateTime(2026, 6, 2), SampleAreaM2 = 225 });
+            db.Complaints.Add(new Complaint { Number = "BL-LIVE", Title = "بلاغ حي", ElementId = regionId, CreatedAt = new DateTime(2026, 6, 3), SlaDays = 3 });
+            var stamp = db.Settings.Single(s => s.Key == DroobImporter.StampKey);
+            stamp.Value = "droob-stale-stamp";
+            db.SaveChanges();
+
+            var guarded = DroobImporter.Apply(db);
+            Assert.False(guarded.Imported);
+            Assert.True(guarded.PreservedOperationalData);
+            Assert.Equal(1, db.WorkOrders.Count());
+            Assert.Equal("WO-LIVE", db.WorkOrders.Single().Number);
+            Assert.Equal(1, db.Inspections.Count());
+            Assert.Equal(1, db.Complaints.Count());
+            Assert.Equal(22633, db.Elements.Count());
+            Assert.Equal(regionId, db.Elements.Single(e => e.Code == "340102").Id);
+            Assert.Equal("droob-stale-stamp", db.Settings.Single(s => s.Key == DroobImporter.StampKey).Value);
+        }
+        finally
+        {
+            TryDelete(path);
+        }
+    }
+
+    [Fact]
+    public void Populated_database_is_not_cleared_when_the_stamp_is_stale()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "rpms-guard-" + Guid.NewGuid().ToString("N") + ".db");
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite("Data Source=" + path).Options;
+        try
+        {
+            using var db = new AppDbContext(options);
+            db.Database.EnsureCreated();
+            var sector = new Sector { Name = "قطاع قائم" };
+            db.Sectors.Add(sector);
+            db.SaveChanges();
+            var muni = new Municipality { Name = "بلدية قائمة", SectorId = sector.Id };
+            db.Municipalities.Add(muni);
+            db.SaveChanges();
+            var element = new NetworkElement
+            {
+                Code = "LIVE-1",
+                Name = "طريق قائم",
+                Kind = ElementKind.Section,
+                MunicipalityId = muni.Id,
+                SectorId = sector.Id,
+                AreaM2 = 100,
+                Udi = 70
+            };
+            db.Elements.Add(element);
+            db.SaveChanges();
+            db.WorkOrders.Add(new WorkOrder { Number = "WO-KEEP", Title = "أمر", ElementId = element.Id, CreatedAt = new DateTime(2026, 6, 1), CreatedByUserId = 1 });
+            db.Inspections.Add(new Inspection { ElementId = element.Id, Pci = 70, Band = CondBand.Good, InspectedAt = new DateTime(2026, 6, 2), SampleAreaM2 = 225 });
+            db.Complaints.Add(new Complaint { Number = "BL-KEEP", Title = "بلاغ", ElementId = element.Id, CreatedAt = new DateTime(2026, 6, 3), SlaDays = 2 });
+            db.Settings.Add(new SettingEntry { Key = DroobImporter.StampKey, Value = "droob-old" });
+            db.SaveChanges();
+            int elementId = element.Id;
+
+            var result = DroobImporter.Apply(db);
+            Assert.False(result.Imported);
+            Assert.True(result.PreservedOperationalData);
+            Assert.Equal("LIVE-1", db.Elements.Single().Code);
+            Assert.Equal(elementId, db.Elements.Single().Id);
+            Assert.Equal(1, db.WorkOrders.Count());
+            Assert.Equal(1, db.Inspections.Count());
+            Assert.Equal(1, db.Complaints.Count());
+            Assert.Equal("droob-old", db.Settings.Single(s => s.Key == DroobImporter.StampKey).Value);
         }
         finally
         {

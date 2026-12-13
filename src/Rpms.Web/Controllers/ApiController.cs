@@ -24,17 +24,31 @@ public class ApiController : ControllerBase
         return Ok(new { status = dbOk ? "ok" : "degraded", database = dbOk ? "up" : "down", time = Clock.Now });
     }
 
+    public const int DefaultPageSize = 100;
+    public const int MaxPageSize = 500;
+
     [AllowAnonymous]
     [HttpGet("elements")]
-    public async Task<IActionResult> Elements(int? municipalityId, ElementKind? kind)
+    public async Task<IActionResult> Elements(int? municipalityId, ElementKind? kind, int page = 1, int pageSize = DefaultPageSize)
     {
         if (!await Allowed()) return Unauthorized();
-        var list = await _db.Elements.AsNoTracking().Include(e => e.Municipality)
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = DefaultPageSize;
+        if (pageSize > MaxPageSize) pageSize = MaxPageSize;
+
+        var filtered = _db.Elements.AsNoTracking()
             .Where(e => municipalityId == null || e.MunicipalityId == municipalityId)
-            .Where(e => kind == null || e.Kind == kind)
+            .Where(e => kind == null || e.Kind == kind);
+        int total = await filtered.CountAsync();
+        var list = await filtered
             .OrderBy(e => e.Code)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(e => new { e.Code, e.Name, kind = e.Kind.ToString(), municipality = e.Municipality!.Name, e.AreaM2, e.LengthKm, udi = e.Udi, pci = e.Pci, pcr = e.Pcr, band = e.Band.ToString(), e.Lat, e.Lng })
             .ToListAsync();
+        Response.Headers["X-Total-Count"] = total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Response.Headers["X-Page"] = page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Response.Headers["X-Page-Size"] = pageSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return Ok(list);
     }
 
@@ -43,11 +57,27 @@ public class ApiController : ControllerBase
     public async Task<IActionResult> Element(string code)
     {
         if (!await Allowed()) return Unauthorized();
-        var element = await _db.Elements.AsNoTracking().Include(e => e.Municipality).FirstOrDefaultAsync(e => e.Code == code);
+        var element = await _db.Elements.AsNoTracking()
+            .Where(e => e.Code == code)
+            .Select(e => new
+            {
+                e.Code,
+                e.Name,
+                e.Kind,
+                Municipality = e.Municipality != null ? e.Municipality.Name : null,
+                e.Udi,
+                e.Pci,
+                e.Pcr,
+                e.SafetyIndex,
+                e.Band,
+                e.LastTreatment,
+                e.LastTreatmentAt
+            })
+            .FirstOrDefaultAsync();
         if (element is null) return NotFound();
         return Ok(new
         {
-            element.Code, element.Name, kind = Labels.Kind(element.Kind), municipality = element.Municipality?.Name,
+            element.Code, element.Name, kind = Labels.Kind(element.Kind), municipality = element.Municipality,
             element.Udi, element.Pci, element.Pcr, element.SafetyIndex, band = Labels.Band(element.Band),
             lastTreatment = Labels.Treat(element.LastTreatment), lastTreatmentAt = element.LastTreatmentAt
         });

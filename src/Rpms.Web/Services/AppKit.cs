@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text;
 
 namespace Rpms.Web.Services;
@@ -324,12 +325,26 @@ public static class CsvFile
 
 public static class Pages
 {
-    public static (List<T> Items, PagerVm Pager) Slice<T>(IEnumerable<T> source, int page, int size = 12)
+    public const int ElementPageSize = 12;
+
+    public static (List<T> Items, PagerVm Pager) Slice<T>(IEnumerable<T> source, int page, int size = ElementPageSize)
     {
         var list = source.ToList();
-        int pages = Math.Max(1, (int)Math.Ceiling(list.Count / (double)size));
+        return (PageItems(list, page, size), For(list.Count, page, size));
+    }
+
+    public static PagerVm For(int total, int page, int size)
+    {
+        if (size < 1) size = ElementPageSize;
+        int pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
         page = Math.Clamp(page < 1 ? 1 : page, 1, pages);
-        return (list.Skip((page - 1) * size).Take(size).ToList(), new PagerVm { Page = page, Pages = pages, Total = list.Count });
+        return new PagerVm { Page = page, Pages = pages, Total = total };
+    }
+
+    public static List<T> PageItems<T>(IReadOnlyList<T> list, int page, int size)
+    {
+        var pager = For(list.Count, page, size);
+        return list.Skip((pager.Page - 1) * size).Take(size).ToList();
     }
 }
 
@@ -337,33 +352,69 @@ public static class ElementFilters
 {
     public static async Task<List<NetworkElement>> Load(AppDbContext db, ElementQuery query, bool includeLookups = true)
     {
+        // Names are a join of three small tables. Skipping them would still read every matching element.
+        _ = includeLookups;
+        var rows = await SelectRows(Query(db, query)).ToListAsync();
+        return rows.Select(ToElement).ToList();
+    }
+
+    public static async Task<(List<NetworkElement> Items, PagerVm Pager)> Page(AppDbContext db, ElementQuery query, int size = Pages.ElementPageSize)
+    {
+        if (size < 1) size = Pages.ElementPageSize;
+        var filtered = Query(db, query);
+        int total = await filtered.CountAsync();
+        var pager = Pages.For(total, query.P, size);
+        var rows = await SelectRows(filtered).Skip((pager.Page - 1) * size).Take(size).ToListAsync();
+        return (rows.Select(ToElement).ToList(), pager);
+    }
+
+    public static IQueryable<NetworkElement> Query(AppDbContext db, ElementQuery query)
+    {
         IQueryable<NetworkElement> set = db.Elements.AsNoTracking();
-        if (includeLookups)
-            set = set.Include(e => e.Municipality).Include(e => e.District).Include(e => e.Sector);
         if (query.M is int muni) set = set.Where(e => e.MunicipalityId == muni);
         if (query.S is int sector) set = set.Where(e => e.SectorId == sector);
         if (query.K is ElementKind kind) set = set.Where(e => e.Kind == kind);
         if (query.O is OpStatus status) set = set.Where(e => e.Status == status);
         if (query.B is CondBand band) set = set.Where(e => e.Band == band);
         if (query.C is RoadClass road) set = set.Where(e => e.Class == road);
-
-        var list = await set.OrderBy(e => e.Code).ToListAsync();
-        if (!string.IsNullOrWhiteSpace(query.Q))
-        {
-            list = list.Where(e =>
-                ArabicText.Contains(e.Code, query.Q) ||
-                ArabicText.Contains(e.Name, query.Q) ||
-                ArabicText.Contains(e.District?.Name, query.Q) ||
-                ArabicText.Contains(e.Municipality?.Name, query.Q) ||
-                ArabicText.Contains(e.FromPoint, query.Q) ||
-                ArabicText.Contains(e.ToPoint, query.Q)).ToList();
-        }
-        if (!string.IsNullOrWhiteSpace(query.Age) && query.Age != "any")
-            list = list.Where(e => AgeMatches(e, query.Age)).ToList();
-        if (query.Rec)
-            list = list.Where(e => TreatMatrix.Suggest(e.Udi) != TreatKind.Monitor).ToList();
-        return list;
+        set = ApplyAge(set, query.Age);
+        // TreatMatrix.Suggest is Monitor when UDI is missing or at least 85.
+        if (query.Rec) set = set.Where(e => e.Udi != null && e.Udi < 85m);
+        if (!string.IsNullOrWhiteSpace(query.Q)) set = ApplySearch(set, query.Q);
+        return set.OrderBy(e => e.Code);
     }
+
+    /// <summary>List and export columns only. GeoJson is not selected.</summary>
+    public static IQueryable<ElementListRow> SelectRows(IQueryable<NetworkElement> query) =>
+        query.Select(e => new ElementListRow
+        {
+            Id = e.Id,
+            Code = e.Code,
+            Name = e.Name,
+            Kind = e.Kind,
+            Class = e.Class,
+            Status = e.Status,
+            LengthKm = e.LengthKm,
+            WidthM = e.WidthM,
+            AreaM2 = e.AreaM2,
+            LaneCount = e.LaneCount,
+            Udi = e.Udi,
+            Pci = e.Pci,
+            Pcr = e.Pcr,
+            Band = e.Band,
+            LastTreatment = e.LastTreatment,
+            LastTreatmentAt = e.LastTreatmentAt,
+            LastContractRef = e.LastContractRef,
+            LastSurveyAt = e.LastSurveyAt,
+            FromPoint = e.FromPoint,
+            ToPoint = e.ToPoint,
+            MunicipalityId = e.MunicipalityId,
+            DistrictId = e.DistrictId,
+            SectorId = e.SectorId,
+            MunicipalityName = e.Municipality != null ? e.Municipality.Name : null,
+            DistrictName = e.District != null ? e.District.Name : null,
+            SectorName = e.Sector != null ? e.Sector.Name : null
+        });
 
     public static bool AgeMatches(NetworkElement element, string age)
     {
@@ -378,5 +429,130 @@ public static class ElementFilters
             "old" => days > 365 * 5,
             _ => true
         };
+    }
+
+    static IQueryable<NetworkElement> ApplyAge(IQueryable<NetworkElement> set, string? age)
+    {
+        if (string.IsNullOrWhiteSpace(age) || age == "any") return set;
+        var today = Clock.Today;
+        var y1 = today.AddDays(-365);
+        var y3 = today.AddDays(-365 * 3);
+        var y5 = today.AddDays(-365 * 5);
+        return age switch
+        {
+            "none" => set.Where(e => e.LastTreatmentAt == null),
+            "y1" => set.Where(e => e.LastTreatmentAt != null && e.LastTreatmentAt.Value.Date >= y1),
+            "y3" => set.Where(e => e.LastTreatmentAt != null && e.LastTreatmentAt.Value.Date < y1 && e.LastTreatmentAt.Value.Date >= y3),
+            "y5" => set.Where(e => e.LastTreatmentAt != null && e.LastTreatmentAt.Value.Date < y3 && e.LastTreatmentAt.Value.Date >= y5),
+            "old" => set.Where(e => e.LastTreatmentAt != null && e.LastTreatmentAt.Value.Date < y5),
+            _ => set
+        };
+    }
+
+    static IQueryable<NetworkElement> ApplySearch(IQueryable<NetworkElement> set, string raw)
+    {
+        var needle = ArabicText.Norm(raw);
+        if (needle.Length == 0) return set;
+        var parameter = Expression.Parameter(typeof(NetworkElement), "e");
+        Expression Hit(Expression text) =>
+            Expression.Call(Fold(text), nameof(string.Contains), Type.EmptyTypes, Expression.Constant(needle));
+        Expression Prop(Expression target, string name) => Expression.Property(target, name);
+
+        var district = Prop(parameter, nameof(NetworkElement.District));
+        var municipality = Prop(parameter, nameof(NetworkElement.Municipality));
+        Expression body = Expression.OrElse(
+            Hit(Prop(parameter, nameof(NetworkElement.Code))),
+            Expression.OrElse(
+                Hit(Prop(parameter, nameof(NetworkElement.Name))),
+                Expression.OrElse(
+                    Hit(Prop(parameter, nameof(NetworkElement.FromPoint))),
+                    Expression.OrElse(
+                        Hit(Prop(parameter, nameof(NetworkElement.ToPoint))),
+                        Expression.OrElse(
+                            Expression.AndAlso(
+                                Expression.NotEqual(district, Expression.Constant(null, typeof(District))),
+                                Hit(Prop(district, nameof(District.Name)))),
+                            Expression.AndAlso(
+                                Expression.NotEqual(municipality, Expression.Constant(null, typeof(Municipality))),
+                                Hit(Prop(municipality, nameof(Municipality.Name)))))))));
+        var predicate = Expression.Lambda<Func<NetworkElement, bool>>(body, parameter);
+        return set.Where(predicate);
+    }
+
+    static Expression Fold(Expression value)
+    {
+        var replace = typeof(string).GetMethod(nameof(string.Replace), new[] { typeof(string), typeof(string) })!;
+        var trim = typeof(string).GetMethod(nameof(string.Trim), Type.EmptyTypes)!;
+        var lower = typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!;
+        Expression body = Expression.Call(value, trim);
+        (string From, string To)[] pairs =
+        [
+            ("أ", "ا"), ("إ", "ا"), ("آ", "ا"),
+            ("ة", "ه"), ("ى", "ي"), ("ؤ", "و"), ("ئ", "ي"),
+            ("ـ", "")
+        ];
+        foreach (var pair in pairs)
+            body = Expression.Call(body, replace, Expression.Constant(pair.From), Expression.Constant(pair.To));
+        return Expression.Call(body, lower);
+    }
+
+    public static NetworkElement ToElement(ElementListRow row) => new()
+    {
+        Id = row.Id,
+        Code = row.Code,
+        Name = row.Name,
+        Kind = row.Kind,
+        Class = row.Class,
+        Status = row.Status,
+        LengthKm = row.LengthKm,
+        WidthM = row.WidthM,
+        AreaM2 = row.AreaM2,
+        LaneCount = row.LaneCount,
+        Udi = row.Udi,
+        Pci = row.Pci,
+        Pcr = row.Pcr,
+        Band = row.Band,
+        LastTreatment = row.LastTreatment,
+        LastTreatmentAt = row.LastTreatmentAt,
+        LastContractRef = row.LastContractRef,
+        LastSurveyAt = row.LastSurveyAt,
+        FromPoint = row.FromPoint,
+        ToPoint = row.ToPoint,
+        MunicipalityId = row.MunicipalityId,
+        DistrictId = row.DistrictId,
+        SectorId = row.SectorId,
+        Municipality = row.MunicipalityName is null ? null : new Municipality { Id = row.MunicipalityId, Name = row.MunicipalityName },
+        District = row.DistrictName is null ? null : new District { Id = row.DistrictId ?? 0, Name = row.DistrictName, MunicipalityId = row.MunicipalityId },
+        Sector = row.SectorName is null ? null : new Sector { Id = row.SectorId, Name = row.SectorName }
+    };
+
+    public sealed class ElementListRow
+    {
+        public int Id { get; set; }
+        public string Code { get; set; } = "";
+        public string Name { get; set; } = "";
+        public ElementKind Kind { get; set; }
+        public RoadClass Class { get; set; }
+        public OpStatus Status { get; set; }
+        public decimal LengthKm { get; set; }
+        public decimal WidthM { get; set; }
+        public decimal AreaM2 { get; set; }
+        public int LaneCount { get; set; }
+        public decimal? Udi { get; set; }
+        public decimal? Pci { get; set; }
+        public decimal? Pcr { get; set; }
+        public CondBand Band { get; set; }
+        public TreatKind? LastTreatment { get; set; }
+        public DateTime? LastTreatmentAt { get; set; }
+        public string LastContractRef { get; set; } = "";
+        public DateTime? LastSurveyAt { get; set; }
+        public string FromPoint { get; set; } = "";
+        public string ToPoint { get; set; } = "";
+        public int MunicipalityId { get; set; }
+        public int? DistrictId { get; set; }
+        public int SectorId { get; set; }
+        public string? MunicipalityName { get; set; }
+        public string? DistrictName { get; set; }
+        public string? SectorName { get; set; }
     }
 }

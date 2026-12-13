@@ -13,9 +13,22 @@ public class ForecastService
     public async Task<ForecastVm> Build(string scenario)
     {
         if (scenario is not ("none" or "plan" or "hold")) scenario = "none";
+        var rateByClass = new Dictionary<RoadClass, decimal>();
+        foreach (var roadClass in Enum.GetValues<RoadClass>())
+            rateByClass[roadClass] = await _config.Rate(roadClass);
+
         var elements = await _db.Elements.AsNoTracking()
-            .Include(e => e.Municipality)
             .Where(e => e.Udi != null && e.AreaM2 > 0 && e.Status == OpStatus.Active)
+            .Select(e => new ForecastElement
+            {
+                Id = e.Id,
+                Code = e.Code,
+                Name = e.Name,
+                Municipality = e.Municipality != null ? e.Municipality.Name : "",
+                Class = e.Class,
+                AreaM2 = e.AreaM2,
+                Udi = e.Udi ?? 0
+            })
             .ToListAsync();
         var prices = await _config.Prices();
         int year = Clock.Today.Year;
@@ -23,14 +36,11 @@ public class ForecastService
             .Where(i => i.Plan!.Year == year && (i.Status == ItemStatus.Approved || i.Status == ItemStatus.InExecution))
             .ToListAsync();
         var planByElement = planned.GroupBy(i => i.ElementId).ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.Priority).First());
-        var rates = new Dictionary<int, decimal>();
-        foreach (var element in elements)
-            rates[element.Id] = await _config.Rate(element.Class);
 
-        (decimal Value, decimal Cost) Project(NetworkElement element, string mode, int atYear)
+        (decimal Value, decimal Cost) Project(ForecastElement element, string mode, int atYear)
         {
-            decimal start = element.Udi ?? 0;
-            decimal rate = rates[element.Id];
+            decimal start = element.Udi;
+            decimal rate = rateByClass[element.Class];
             if (mode == "plan" && planByElement.TryGetValue(element.Id, out var item) && atYear >= 1)
             {
                 decimal improved = TreatMatrix.AfterTreatment(start, item.Treatment);
@@ -82,7 +92,7 @@ public class ForecastService
         foreach (var element in elements)
         {
             int yearPoor = 0;
-            decimal then = element.Udi ?? 0;
+            decimal then = element.Udi;
             for (int y = 1; y <= 10; y++)
             {
                 then = Project(element, "none", y).Value;
@@ -96,8 +106,8 @@ public class ForecastService
                 ElementId = element.Id,
                 Code = element.Code,
                 Name = element.Name,
-                Municipality = element.Municipality?.Name ?? "",
-                UdiNow = element.Udi ?? 0,
+                Municipality = element.Municipality,
+                UdiNow = element.Udi,
                 YearPoor = Clock.Today.Year + yearPoor,
                 UdiThen = then,
                 Treatment = Labels.Treat(treatment),
@@ -121,5 +131,16 @@ public class ForecastService
             Years = years,
             Risks = risks.OrderBy(r => r.YearPoor).ThenBy(r => r.UdiNow).Take(20).ToList()
         };
+    }
+
+    sealed class ForecastElement
+    {
+        public int Id { get; set; }
+        public string Code { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Municipality { get; set; } = "";
+        public RoadClass Class { get; set; }
+        public decimal AreaM2 { get; set; }
+        public decimal Udi { get; set; }
     }
 }

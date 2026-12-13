@@ -14,8 +14,7 @@ public class ElementsController : Controller
         ViewData["Title"] = "عناصر الشبكة";
         ViewData["Nav"] = "elements";
         await Filters();
-        var all = await ElementFilters.Load(_db, query);
-        var page = Pages.Slice(all, query.P);
+        var page = await ElementFilters.Page(_db, query);
         ViewBag.Query = query;
         ViewBag.Pager = page.Pager;
         return View(page.Items);

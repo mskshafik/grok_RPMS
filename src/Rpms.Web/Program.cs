@@ -38,6 +38,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     }
 });
 
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<AppConfig>();
 builder.Services.AddScoped<ActivityLog>();
 builder.Services.AddScoped<ConditionService>();
@@ -112,12 +113,20 @@ using (var scope = app.Services.CreateScope())
     // Existing SQLite files and Azure SQL already have rows. EnsureCreated will not
     // add GeoJson to them; add the column before the catalog write.
     GeometrySchema.EnsureColumn(db);
+    PerformanceSchema.EnsureIndexes(db);
     ReferenceSeed.Ensure(db);
+    // replaceExisting stays false: a stamp change must not wipe work orders, inspections, or complaints.
     var imported = DroobImporter.Apply(db);
-    // Synthetic shapes are only for a database that never received the operational catalog.
-    // Filling every unmatched street would overwrite the meaning of a blank GeoJson.
-    if (!DroobImporter.IsCurrent(db))
+    // Synthetic shapes are only for a database that never received a network.
+    // A populated database with a stale stamp is left alone, including blank GeoJson.
+    if (!DroobImporter.IsCurrent(db) && !imported.PreservedOperationalData)
         GeometrySchema.Backfill(db);
+    if (imported.PreservedOperationalData)
+    {
+        app.Logger.LogWarning(
+            "Droob catalog stamp {Stamp} is not current, but Elements already has rows. Work orders, inspections, complaints, and the network were left unchanged. A full replace runs only when DroobImporter.Apply is called with replaceExisting: true.",
+            DroobImporter.StampValue);
+    }
     if (imported.Imported)
     {
         app.Logger.LogInformation(

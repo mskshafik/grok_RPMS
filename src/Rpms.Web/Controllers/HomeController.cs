@@ -22,8 +22,8 @@ public class HomeController : Controller
     public async Task<IActionResult> Search(string? q)
     {
         if (string.IsNullOrWhiteSpace(q)) return Json(Array.Empty<SearchHit>());
-        var elements = await ElementFilters.Load(_db, new ElementQuery { Q = q });
-        var hits = elements.Take(8).Select(e => new SearchHit
+        var elements = await ElementFilters.Page(_db, new ElementQuery { Q = q, P = 1 }, 8);
+        var hits = elements.Items.Select(e => new SearchHit
         {
             Title = e.Code + " — " + e.Name,
             Meta = Labels.Kind(e.Kind) + " · " + (e.Municipality?.Name ?? ""),
