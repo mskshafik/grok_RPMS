@@ -1,43 +1,165 @@
 (() => {
   const root = document.documentElement;
-  const saved = localStorage.getItem("rpms-theme");
-  if (saved) root.dataset.theme = saved;
-  document.getElementById("theme-btn")?.addEventListener("click", () => {
-    const next = root.dataset.theme === "dark" ? "light" : "dark";
-    root.dataset.theme = next;
-    localStorage.setItem("rpms-theme", next);
+  const palettes = ["riyadh", "command", "najd"];
+
+  function store(key, value) {
+    try { localStorage.setItem(key, value); } catch (err) { /* ignore quota / private mode */ }
+  }
+
+  function applyTheme(next) {
+    const theme = next === "dark" ? "dark" : "light";
+    root.dataset.theme = theme;
+    store("rpms_theme", theme);
+    store("rpms-theme", theme);
     window.dispatchEvent(new Event("rpms-theme"));
+    syncThemeControls();
+  }
+
+  function applyPalette(next) {
+    const palette = palettes.indexOf(next) >= 0 ? next : "riyadh";
+    root.dataset.palette = palette;
+    store("rpms_palette", palette);
+    syncThemeControls();
+  }
+
+  function syncThemeControls() {
+    const palette = root.dataset.palette || "riyadh";
+    const theme = root.dataset.theme === "dark" ? "dark" : "light";
+    document.querySelectorAll("[data-palette-choice]").forEach(button => {
+      const on = button.dataset.paletteChoice === palette;
+      button.classList.toggle("is-active", on);
+      button.setAttribute("aria-checked", on ? "true" : "false");
+    });
+    document.querySelectorAll("[data-theme-choice]").forEach(button => {
+      const on = button.dataset.themeChoice === theme;
+      button.classList.toggle("is-active", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const themeBtn = document.getElementById("theme-btn");
+    if (themeBtn) {
+      const dark = theme === "dark";
+      themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+      themeBtn.setAttribute("aria-label", dark ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن");
+    }
+  }
+
+  document.querySelectorAll("[data-palette-choice]").forEach(button => {
+    button.addEventListener("click", () => applyPalette(button.dataset.paletteChoice));
   });
-  document.getElementById("menu-btn")?.addEventListener("click", () => {
-    document.getElementById("side")?.classList.toggle("open");
+  document.querySelectorAll("[data-theme-choice]").forEach(button => {
+    button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
   });
+  document.getElementById("theme-btn")?.addEventListener("click", () => {
+    applyTheme(root.dataset.theme === "dark" ? "light" : "dark");
+  });
+  syncThemeControls();
+
+  const side = document.getElementById("side");
+  const backdrop = document.getElementById("nav-backdrop");
+  const menuBtn = document.getElementById("menu-btn");
+  const collapseBtn = document.getElementById("collapse-btn");
+
+  function setDrawer(open) {
+    side?.classList.toggle("open", open);
+    if (backdrop) backdrop.hidden = !open;
+    document.body.classList.toggle("nav-open", open);
+    menuBtn?.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function setCollapsed(collapsed) {
+    if (collapsed) root.setAttribute("data-nav", "collapsed");
+    else root.removeAttribute("data-nav");
+    store("rpms_nav", collapsed ? "collapsed" : "open");
+    collapseBtn?.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    collapseBtn?.setAttribute("aria-label", collapsed ? "توسيع القائمة" : "طي القائمة");
+  }
+
+  menuBtn?.addEventListener("click", () => setDrawer(!side?.classList.contains("open")));
+  backdrop?.addEventListener("click", () => setDrawer(false));
+  collapseBtn?.addEventListener("click", () => setCollapsed(root.getAttribute("data-nav") !== "collapsed"));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && side?.classList.contains("open")) setDrawer(false);
+  });
+  setCollapsed(root.getAttribute("data-nav") === "collapsed");
 
   const dialog = document.getElementById("search-dialog");
   const input = document.getElementById("search-q");
   const results = document.getElementById("search-results");
-  document.getElementById("search-open")?.addEventListener("click", () => {
-    dialog?.showModal();
+  function openSearch() {
+    if (!dialog || typeof dialog.showModal !== "function") return;
+    if (!dialog.open) dialog.showModal();
     input?.focus();
+  }
+  document.getElementById("search-open")?.addEventListener("click", openSearch);
+  dialog?.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
   });
   document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
-      dialog?.showModal();
-      input?.focus();
+      openSearch();
     }
   });
+
+  function safeUrl(url) {
+    return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : "#";
+  }
+
+  function renderHits(hits) {
+    if (!results) return;
+    results.replaceChildren();
+    if (!Array.isArray(hits) || hits.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "note";
+      empty.textContent = "لا نتائج.";
+      results.appendChild(empty);
+      return;
+    }
+    hits.forEach(hit => {
+      const link = document.createElement("a");
+      link.className = "search-hit";
+      link.href = safeUrl(hit && hit.url);
+      const title = document.createElement("b");
+      title.textContent = hit && hit.title ? String(hit.title) : "";
+      const meta = document.createElement("div");
+      meta.className = "note";
+      meta.textContent = hit && hit.meta ? String(hit.meta) : "";
+      link.append(title, meta);
+      results.appendChild(link);
+    });
+  }
+
   let timer;
   input?.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       const q = input.value.trim();
-      if (!q) { results.innerHTML = ""; return; }
-      const response = await fetch("/search?q=" + encodeURIComponent(q));
-      const hits = await response.json();
-      results.innerHTML = hits.map(hit =>
-        `<a class="search-hit" href="${hit.url}"><b>${hit.title}</b><div class="note">${hit.meta}</div></a>`
-      ).join("") || `<div class="note">لا نتائج.</div>`;
+      if (!q) { results?.replaceChildren(); return; }
+      try {
+        const response = await fetch("/search?q=" + encodeURIComponent(q));
+        if (!response.ok) throw new Error("search");
+        renderHits(await response.json());
+      } catch (err) {
+        if (!results) return;
+        results.replaceChildren();
+        const note = document.createElement("div");
+        note.className = "note";
+        note.textContent = "تعذر تنفيذ البحث.";
+        results.appendChild(note);
+      }
     }, 180);
+  });
+
+  document.querySelectorAll("[data-toggle-password]").forEach(button => {
+    button.addEventListener("click", () => {
+      const field = button.closest(".password-field")?.querySelector("input");
+      if (!field) return;
+      const show = field.type === "password";
+      field.type = show ? "text" : "password";
+      button.classList.toggle("is-revealed", show);
+      button.setAttribute("aria-pressed", show ? "true" : "false");
+      button.setAttribute("aria-label", show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
+    });
   });
 
   document.querySelectorAll("[data-user]").forEach(button => {
@@ -293,8 +415,23 @@
     };
     const sectorLayer = L.layerGroup();
     const muniLayer = L.layerGroup();
-    const colors = { Excellent: "#16a34a", Good: "#2563eb", Acceptable: "#d97706", Poor: "#dc2626", Unknown: "#94a3b8" };
-    const classColors = { A: "#7c3aed", B: "#2563eb", C: "#0f766e", D: "#b45309" };
+    const token = (name, fallback) => {
+      const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return value || fallback;
+    };
+    const colors = {
+      Excellent: token("--pci-excellent", "#16A34A"),
+      Good: token("--pci-good", "#0284C7"),
+      Acceptable: token("--pci-fair", "#D97706"),
+      Poor: token("--pci-poor", "#DC2626"),
+      Unknown: token("--pci-unknown", "#64748B")
+    };
+    const classColors = {
+      A: token("--class-a", "#7c3aed"),
+      B: token("--class-b", "#2563eb"),
+      C: token("--class-c", "#0f766e"),
+      D: token("--class-d", "#b45309")
+    };
     const mode = mapEl.dataset.color || "band";
     const colorOf = (point) => mode === "class" ? (classColors[point.cls] || "#64748b") : (colors[point.bandKey] || "#94a3b8");
     const bounds = [];

@@ -47,6 +47,16 @@
     <button class="btn-primary" type="submit">تطبيق</button>
 </form>
 <div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty" role="status">
+            <svg class="ico" aria-hidden="true"><use href="#i-inbox"></use></svg>
+            <p>لا توجد عناصر مطابقة.</p>
+            <span>جرّب بحثاً أوسع أو أزل بعض عوامل التصفية.</span>
+        </div>
+    }
+    else
+    {
     <div class="table-wrap">
         <table>
             <thead>
@@ -75,4 +85,5 @@
             @if (pager.Page < pager.Pages) { <a href="@Keep(pager.Page + 1)">التالي</a> }
         </span>
     </div>
+    }
 </div>

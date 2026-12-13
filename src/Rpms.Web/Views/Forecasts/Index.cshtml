@@ -22,10 +22,10 @@
         <div class="year-row">
             <span>@year.Year</span>
             <div class="bars">
-                <i style="width:@(year.Excellent * 100 / total)%;background:#16a34a"></i>
-                <i style="width:@(year.Good * 100 / total)%;background:#2563eb"></i>
-                <i style="width:@(year.Acceptable * 100 / total)%;background:#d97706"></i>
-                <i style="width:@(year.Poor * 100 / total)%;background:#dc2626"></i>
+                <i class="seg seg-excellent" style="width:@(year.Excellent * 100 / total)%"></i>
+                <i class="seg seg-good" style="width:@(year.Good * 100 / total)%"></i>
+                <i class="seg seg-fair" style="width:@(year.Acceptable * 100 / total)%"></i>
+                <i class="seg seg-poor" style="width:@(year.Poor * 100 / total)%"></i>
             </div>
             <span>ضعيف @year.Poor</span>
         </div>

@@ -3,27 +3,72 @@
     ViewData["Title"] = "تسجيل الدخول";
 }
 <div class="hero-auth">
-    <div class="auth-card">
-        <div class="logo" style="margin-bottom:8px">ر</div>
-        <div class="note">RPMS</div>
+    <section class="auth-brand" aria-label="هوية دروب">
+        <svg class="emblem" viewBox="0 0 84 84" aria-hidden="true">
+            <rect class="mark" x="6" y="6" width="72" height="72" rx="20" stroke-width="2.2"/>
+            <path class="mark" d="M18 42h48M42 18v48" stroke-width="7" stroke-linecap="round"/>
+            <path class="mark" d="M22 42h40M42 22v40" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
+            <circle class="core" cx="42" cy="42" r="7"/>
+            <path class="mark" d="M14 62h12M58 22h12M22 24l8 8M54 52l8 8" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <p class="brand-kicker">دروب — RPMS</p>
         <h1>نظام إدارة وصيانة الطرق والمحاور</h1>
         <p class="note">منصة الجرد والتقييم والتخطيط والمتابعة. الواجهة عربية بالكامل ومن اليمين إلى اليسار.</p>
-        @if (ViewData["Error"] is string error) { <div class="flash err">@error</div> }
-        <form method="post" action="/account/login">
-            @Html.AntiForgeryToken()
-            <label class="field">اسم المستخدم<input name="userName" autocomplete="username" required /></label>
-            <div style="height:10px"></div>
-            <label class="field">كلمة المرور<input name="password" type="password" autocomplete="current-password" required /></label>
-            <div style="height:14px"></div>
-            <button class="btn-primary" type="submit" style="width:100%">دخول</button>
-        </form>
-        <h3>حسابات التجربة</h3>
-        <table class="accounts">
-            <tr><td>مدير النظام</td><td>admin</td><td>Admin@123</td><td><button type="button" data-user="admin" data-pass="Admin@123">تعبئة</button></td></tr>
-            <tr><td>مدير إدارة</td><td>manager</td><td>Manager@123</td><td><button type="button" data-user="manager" data-pass="Manager@123">تعبئة</button></td></tr>
-            <tr><td>مهندس</td><td>engineer</td><td>Engineer@123</td><td><button type="button" data-user="engineer" data-pass="Engineer@123">تعبئة</button></td></tr>
-            <tr><td>فاحص</td><td>inspector</td><td>Inspector@123</td><td><button type="button" data-user="inspector" data-pass="Inspector@123">تعبئة</button></td></tr>
-            <tr><td>مشاهد</td><td>viewer</td><td>Viewer@123</td><td><button type="button" data-user="viewer" data-pass="Viewer@123">تعبئة</button></td></tr>
-        </table>
-    </div>
+        <ul class="brand-points">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-network"></use></svg> شبكة الطرق والمحاور</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-gauge"></use></svg> مؤشرات الحالة والقرار</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg> متابعة العقود والصيانة</li>
+        </ul>
+    </section>
+    <section class="auth-panel">
+        <div class="auth-card">
+            <h2>تسجيل الدخول</h2>
+            <p class="note">اختر الهوية البصرية قبل الدخول. تُحفظ السمة وتُطبَّق على النظام.</p>
+            <div class="theme-block">
+                <span class="label" id="palette-label">السمة</span>
+                <div class="palette-picker" role="radiogroup" aria-labelledby="palette-label">
+                    <button type="button" role="radio" data-palette-choice="riyadh" aria-checked="false">
+                        <span class="swatch" data-swatch="riyadh" aria-hidden="true"></span>
+                        رؤية الرياض
+                    </button>
+                    <button type="button" role="radio" data-palette-choice="command" aria-checked="false">
+                        <span class="swatch" data-swatch="command" aria-hidden="true"></span>
+                        مركز العمليات الذكي
+                    </button>
+                    <button type="button" role="radio" data-palette-choice="najd" aria-checked="false">
+                        <span class="swatch" data-swatch="najd" aria-hidden="true"></span>
+                        الأصالة النجدية
+                    </button>
+                </div>
+                <div class="mode-toggle" role="group" aria-label="وضع الإضاءة">
+                    <button type="button" data-theme-choice="light" aria-pressed="false">فاتح</button>
+                    <button type="button" data-theme-choice="dark" aria-pressed="false">داكن</button>
+                </div>
+            </div>
+            @if (ViewData["Error"] is string error) { <div class="flash err" role="alert">@error</div> }
+            <form method="post" action="/account/login">
+                @Html.AntiForgeryToken()
+                <label class="field">اسم المستخدم<input name="userName" autocomplete="username" required /></label>
+                <div class="field">
+                    <label for="password">كلمة المرور</label>
+                    <div class="password-field">
+                        <input id="password" name="password" type="password" autocomplete="current-password" required />
+                        <button type="button" class="icon-btn" data-toggle-password aria-label="إظهار كلمة المرور" aria-pressed="false">
+                            <svg class="ico eye-open" aria-hidden="true"><use href="#i-eye"></use></svg>
+                            <svg class="ico eye-shut" aria-hidden="true" hidden><use href="#i-eye-off"></use></svg>
+                        </button>
+                    </div>
+                </div>
+                <button class="btn-primary" type="submit">دخول</button>
+            </form>
+            <h3>حسابات التجربة</h3>
+            <table class="accounts">
+                <tr><td>مدير النظام</td><td>admin</td><td>Admin@123</td><td><button type="button" data-user="admin" data-pass="Admin@123">تعبئة</button></td></tr>
+                <tr><td>مدير إدارة</td><td>manager</td><td>Manager@123</td><td><button type="button" data-user="manager" data-pass="Manager@123">تعبئة</button></td></tr>
+                <tr><td>مهندس</td><td>engineer</td><td>Engineer@123</td><td><button type="button" data-user="engineer" data-pass="Engineer@123">تعبئة</button></td></tr>
+                <tr><td>فاحص</td><td>inspector</td><td>Inspector@123</td><td><button type="button" data-user="inspector" data-pass="Inspector@123">تعبئة</button></td></tr>
+                <tr><td>مشاهد</td><td>viewer</td><td>Viewer@123</td><td><button type="button" data-user="viewer" data-pass="Viewer@123">تعبئة</button></td></tr>
+            </table>
+        </div>
+    </section>
 </div>
